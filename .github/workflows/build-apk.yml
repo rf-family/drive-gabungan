@@ -24,14 +24,17 @@ jobs:
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           echo "sdkmanager: $SDKM"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+          "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.1.0"
+          # Bubblewrap mencari sdkmanager di $ANDROID_HOME/bin (tata letak lama)
+          sudo ln -sfn "$(dirname "$SDKM")" "$ANDROID_HOME/bin"
+          ls "$ANDROID_HOME/bin" "$ANDROID_HOME/build-tools"
 
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
 
       - name: Pasang Bubblewrap
-        run: npm install -g @bubblewrap/cli
+        run: npm install -g @bubblewrap/cli@1.28.1
 
       - name: Konfigurasi Bubblewrap
         run: |

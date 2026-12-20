@@ -180,3 +180,9 @@ Tanggal: 20 Des 2026
 - Log run pertama: gagal di langkah `android-actions/setup-android@v3` ("Failed to find package 'tools'" saat `sdkmanager tools`); Bubblewrap belum sempat jalan. Langkah setelahnya belum teruji.
 - Perbaikan: langkah itu dihapus; pakai Android SDK bawaan runner (ANDROID_HOME), terima lisensi, pasang platform android-35/36 dan build-tools 35.0.0/36.0.0 lewat sdkmanager. `yes | bubblewrap update` diganti `< <(yes)` agar tidak gagal karena SIGPIPE/pipefail.
 - Cara lihat log: Actions > run yang gagal > ikon ⚙ > Download log archive.
+
+## Perbaikan build APK #2 (20 Des 2026)
+- Log run kedua: langkah SDK dan `bubblewrap update` berhasil; gagal di `bubblewrap build` dengan "The provided androidSdk isn't correct."
+- Penyebab (dibaca dari kode @bubblewrap/core 1.28.1): Bubblewrap hanya menerima folder SDK yang punya `tools/` atau `bin/` langsung di dalamnya, dan mewajibkan build-tools 36.1.0. SDK bawaan runner menaruh sdkmanager di `cmdline-tools/<versi>/bin`.
+- Perbaikan: pasang `platforms;android-36` dan `build-tools;36.1.0`, buat symlink `$ANDROID_HOME/bin` ke folder bin cmdline-tools, pin `@bubblewrap/cli@1.28.1`, minSdkVersion di twa-manifest dinaikkan 21 → 24 (batas minimal Bubblewrap).
+- Belum teruji: langkah build/tanda tangan, unggah artefak, dan rilis.

@@ -277,7 +277,7 @@ input,select{font-size:16px}
   <div class="t"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="psv" onclick="saveFile()">⬇ Unduh</button><button onclick="closePlayer()">Tutup</button></div>
   <div id="pm"></div>
   <div id="pw">
-    <video id="pv" playsinline tabindex="-1" onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
+    <video id="pv" playsinline preload="auto" tabindex="-1" onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
     <img id="pimg" alt="">
     <div id="pg"></div>
     <div id="pfx"></div>
@@ -851,6 +851,14 @@ V.addEventListener('play',()=>{$('pp').textContent='⏸';showCtl()});
 V.addEventListener('pause',()=>{$('pp').textContent='▶';showCtl(true)});
 V.addEventListener('timeupdate',()=>{if(!seeking){const d=V.duration;$('psk').value=d?Math.round(V.currentTime/d*1000):0;$('pcur').textContent=fmtT(V.currentTime)}});
 V.addEventListener('durationchange',()=>{$('pdur').textContent=fmtT(V.duration)});
+let spd=0;
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.dg==='spd')spd=e.data.bps});
+V.addEventListener('waiting',()=>{
+  if(!V.getAttribute('src')||!curF||V.src.startsWith('blob:'))return;
+  const d=V.duration,need=(+curF.size&&isFinite(d)&&d>0)?(+curF.size)/d:0;
+  $('pm').textContent='Buffering… unduhan '+(spd?fmt(spd)+'/dtk':'mengukur…')+(need?', video butuh ±'+fmt(need)+'/dtk':'')+(spd&&need&&spd<need?'. Koneksi lebih lambat dari bitrate video.':'');
+});
+V.addEventListener('playing',()=>{if(/^Buffering/.test($('pm').textContent))$('pm').textContent=''});
 V.addEventListener('enterpictureinpicture',()=>{$('pm').textContent='Mode mengambang aktif. Video tetap tampil di atas aplikasi lain.'});
 V.addEventListener('leavepictureinpicture',()=>{$('pm').textContent=''});
 $('psk').addEventListener('input',()=>{seeking=true;const d=V.duration;if(d)$('pcur').textContent=fmtT($('psk').value/1000*d)});

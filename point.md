@@ -230,3 +230,9 @@ Tanggal: 20 Des 2026
 - "Sementara": bila penuh, potongan yang paling lama tidak dipakai dibuang (LRU); yang tidak dipakai 7 hari dibuang (saat ada pemutaran baru dan saat aplikasi dibuka); semua dihapus oleh Atur ulang data. Browser/Android juga boleh menghapus cache saat penyimpanan penuh.
 - Catatan privasi: isi cache tersimpan tidak terenkripsi di penyimpanan aplikasi/Chrome pada perangkat ini (hanya bisa dibaca aplikasi ini). Untuk perangkat bersama, aktifkan "Hapus cache saat dikunci" atau pilih Mati.
 - Unduhan (_dl) dan "Putar via unduh" tidak memakai cache ini. Diuji dengan Cache API/Drive tiruan; belum di HP.
+
+## Tanya jawab: kenapa video sering buffering (20 Des 2026)
+- Dari kode: setelah cache video (PR #11) aktif, streaming mengambil potongan 2 MB satu per satu, menunggu potongan penuh dulu, tanpa mengambil yang berikutnya lebih awal. Tiap potongan = satu permintaan baru ke Drive (latensi 0,2-0,6 dtk di seluler), jadi video bitrate tinggi (rekaman layar 1+ GB) mudah tersendat.
+- Perbaikan: prefetch paralel 3 potongan ke depan (cache >= 256 MB; cache kecil 1 potongan), dimulai bersamaan dengan potongan pertama; video preload=auto; service worker mengukur kecepatan unduh. Di pengujian tiruan 4 potongan terbaca 84 ms vs 240 ms berurutan.
+- Pemutar kini menampilkan saat buffering: kecepatan unduh vs bitrate video (mis. "unduhan 400 KB/dtk, video butuh ±1,0 MB/dtk. Koneksi lebih lambat dari bitrate video").
+- Penyebab lain di luar aplikasi: sinyal/Wi-Fi lambat, bitrate file tinggi, MP4 tanpa "faststart" (metadata di akhir file, awal putar lama), pembatasan kuota/unduhan Drive per file. Bila pesan menunjukkan unduhan jauh di bawah bitrate, penyebabnya jaringan atau pembatasan Drive, bukan aplikasi.

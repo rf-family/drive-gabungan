@@ -186,6 +186,10 @@ input,select{font-size:16px}
   <h3>Pengaturan</h3>
   <div class="mut">Google OAuth Client ID (Web application)</div>
   <input id="cid" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+  <div class="mut">Supabase Project URL (untuk Akun Cloud)</div>
+  <input id="sbu" placeholder="https://xxxx.supabase.co" autocomplete="off">
+  <div class="mut">Supabase Publishable key (sb_publishable_… atau anon). Jangan isi secret key.</div>
+  <input id="sbk" placeholder="sb_publishable_…" autocomplete="off">
   <button class="btn p" onclick="saveCid()">Simpan</button>
   <div id="cmsg" class="err"></div>
   <div class="mut">Aplikasi terkunci otomatis setelah 1 menit di latar belakang. Sandi file diminta lagi setiap 5 menit.</div>
@@ -202,6 +206,22 @@ input,select{font-size:16px}
   </div>
   <div id="accs" class="hs"></div>
   <button class="btn p" onclick="addAccount()">+ Tambah akun Google</button>
+  <button class="btn" onclick="drawCloud();sheet('cloud')">☁️ Akun Cloud (simpan login)</button>
+</div>
+
+<div class="sheet" id="cloud">
+  <h3>☁️ Akun Cloud</h3>
+  <div id="cloudInfo" class="mut"></div>
+  <div id="cloudForm" style="display:flex;flex-direction:column;gap:10px">
+    <input id="cem" type="email" placeholder="Email akun cloud" autocomplete="off">
+    <input id="cpw" type="password" placeholder="Kata sandi akun cloud (min. 8 karakter)" autocomplete="off">
+    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1" onclick="cloudAuth('in')">Masuk</button><button class="btn" style="flex:1" onclick="cloudAuth('up')">Daftar</button></div>
+  </div>
+  <div id="cloudIn" style="display:none;flex-direction:column;gap:10px">
+    <button class="btn p" onclick="cloudSync(true)">🔄 Sinkronkan akun Google</button>
+    <button class="btn" onclick="cloudOut()">Keluar dari akun cloud</button>
+  </div>
+  <div id="cmsg2" class="err"></div>
 </div>
 
 <div class="sheet" id="fps">
@@ -290,17 +310,17 @@ async function submitLock(){
 async function enterApp(){
   $('lock').style.display='none';$('app').style.display='block';
   ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');
-  await restore();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
-  if(valid().length)load();
+  await restore();await restoreSess();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
+  if(sbSess)await cloudSync(false);else if(valid().length)load();
 }
 function lock(){
   key=null;fileOk=0;accounts=[];files=[];shown=[];nextTok={};fpCb=null;
-  closePlayer();navReset();tab='files';path=[];useTabSort();closeSheets();$('list').innerHTML='';drawAccounts();showLock();
+  closePlayer();navReset();sbSess=null;cloudSet.clear();tab='files';path=[];useTabSort();closeSheets();$('list').innerHTML='';drawAccounts();showLock();
 }
 function resetAll(){
   if(!confirm('Hapus semua data aplikasi (akun tersambung dan sandi)? Anda perlu membuat sandi baru dan menyambungkan akun lagi.'))return;
-  ['dg_vault','dg_fvault','dg_data','dg_fail','accs'].forEach(k=>localStorage.removeItem(k));
-  key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
+  ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs'].forEach(k=>localStorage.removeItem(k));
+  sbSess=null;cloudSet.clear();key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hiddenAt=Date.now();
@@ -354,7 +374,14 @@ function drawBC(){
 /* ---------- sheet ---------- */
 function sheet(id){$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
 function closeSheets(){$('bd').style.display='none';document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'))}
-function saveCid(){try{localStorage.setItem('cid',$('cid').value.trim())}catch(e){}client=null;$('cmsg').textContent='';closeSheets()}
+function badKey(k){if(/^sb_secret_/.test(k))return true;try{const p=JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.role==='service_role'}catch(e){return false}}
+function saveCid(){
+  const u=$('sbu').value.trim(),k=$('sbk').value.trim();
+  if(k&&badKey(k)){$('cmsg').textContent='Itu secret/service_role key. Jangan dipakai di aplikasi. Pakai Publishable key (sb_publishable_…).';return}
+  if(u&&!/^https:\/\//.test(u)){$('cmsg').textContent='Project URL harus diawali https://';return}
+  try{localStorage.setItem('cid',$('cid').value.trim());if(u&&k)localStorage.setItem('dg_sb',JSON.stringify({url:u,key:k}));else localStorage.removeItem('dg_sb')}catch(e){}
+  client=null;cclient=null;$('cmsg').textContent='';closeSheets();
+}
 
 /* ---------- akun ---------- */
 async function persist(){
@@ -372,21 +399,23 @@ function init(){
     callback:async r=>{if(r.error){alert('Gagal: '+r.error);return}await onToken(r)}});
   return true;
 }
-function addAccount(){if(init())client.requestAccessToken({prompt:'select_account'})}
-function reconnect(i){const a=accounts[i];if(a&&init())client.requestAccessToken({prompt:'',hint:a.email,login_hint:a.email})}
+function addAccount(){if(sbSess&&sbCfg()){cloudAdd();return}if(init())client.requestAccessToken({prompt:'select_account'})}
+function reconnect(i){const a=accounts[i];if(a&&isCloud(a.email)){cloudRefreshAcc(a.email).then(()=>load()).catch(()=>cloudAdd());return}if(a&&init())client.requestAccessToken({prompt:'',hint:a.email,login_hint:a.email})}
 async function api(url,tok){const r=await fetch(url,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status);return r.json()}
+async function upsertAcc(r){
+  const about=await api('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota',r.access_token);
+  const email=about.user.emailAddress;
+  const a={email,token:r.access_token,quota:about.storageQuota,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
+  const i=accounts.findIndex(x=>x.email===email);
+  if(i>=0)accounts[i]=a;else accounts.push(a);
+  await persist();drawAccounts();return email;
+}
 async function onToken(r){
-  try{
-    const about=await api('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota',r.access_token);
-    const email=about.user.emailAddress;
-    const a={email,token:r.access_token,quota:about.storageQuota,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
-    const i=accounts.findIndex(x=>x.email===email);
-    if(i>=0)accounts[i]=a;else accounts.push(a);
-    await persist();drawAccounts();load();
-  }catch(e){alert('Gagal membaca akun: '+e.message)}
+  try{await upsertAcc(r);load()}catch(e){alert('Gagal membaca akun: '+e.message)}
 }
 function rm(i){
   const a=accounts[i];if(!a)return;
+  if(isCloud(a.email)){cloudSet.delete(a.email.toLowerCase());fn('remove',{email:a.email}).catch(()=>{})}
   if(accSel===a.email)accSel='';
   accounts.splice(i,1);files=files.filter(f=>f.acc!==a.email);persist();drawAccounts();render();
 }
@@ -429,6 +458,76 @@ function cmp(x,y){
 }
 function orderParam(){const K=SK[sk];const o=K.api?K.api+(sd==='desc'?' desc':''):'modifiedTime desc';return (ff?'folder,':'')+o}
 
+/* ---------- cloud (Supabase): simpan login Google di server ---------- */
+let sbSess=null,cclient=null;const cloudSet=new Set();
+const isCloud=e=>cloudSet.has(String(e).toLowerCase());
+function sbCfg(){try{const c=JSON.parse(localStorage.getItem('dg_sb')||'null');if(c&&c.url&&c.key)return{url:String(c.url).replace(/\/+$/,''),key:String(c.key)}}catch(e){}return null}
+function cmsg2(t){$('cmsg2').textContent=t||''}
+async function sbReq(path,o){
+  o=o||{};const c=sbCfg();if(!c)throw new Error('Isi Supabase URL dan key di ⚙️ Pengaturan dulu.');
+  const h={apikey:c.key,'Content-Type':'application/json'};if(o.token)h.Authorization='Bearer '+o.token;
+  const r=await fetch(c.url+path,{method:'POST',headers:h,body:JSON.stringify(o.body||{})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.error||j.msg||j.error_description||j.message))||('HTTP '+r.status));
+  return j;
+}
+function setSess(j,email){sbSess={at:j.access_token,rt:j.refresh_token,exp:Date.now()+((+j.expires_in||3600)-60)*1000,email:(j.user&&j.user.email)||email||(sbSess&&sbSess.email)||''}}
+async function saveSess(){if(!key)return;try{if(sbSess)localStorage.setItem('dg_sbs',await seal(key,JSON.stringify(sbSess)));else localStorage.removeItem('dg_sbs')}catch(e){}}
+async function restoreSess(){try{const d=localStorage.getItem('dg_sbs');sbSess=d?JSON.parse(await unseal(key,d)):null}catch(e){sbSess=null}}
+async function sbToken(){
+  if(!sbSess)throw new Error('Belum masuk akun cloud.');
+  if(sbSess.exp<=Date.now()){
+    try{setSess(await sbReq('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:sbSess.rt}}));await saveSess()}
+    catch(e){if(/refresh|token|jwt/i.test(e.message)){sbSess=null;await saveSess();drawCloud()}throw e}
+  }
+  return sbSess.at;
+}
+async function fn(action,body){const t=await sbToken();return sbReq('/functions/v1/google-auth',{token:t,body:Object.assign({action},body||{})})}
+function drawCloud(){
+  const c=!!sbCfg();$('cloudForm').style.display=sbSess||!c?'none':'flex';$('cloudIn').style.display=sbSess?'flex':'none';
+  $('cloudInfo').textContent=!c?'Isi Supabase Project URL dan Publishable key di ⚙️ Pengaturan dulu.':sbSess?'Masuk sebagai '+sbSess.email+'. Akun Google yang ditambahkan sekarang tersimpan di cloud dan tersambung otomatis, tanpa login Google ulang.':'Masuk atau daftar akun cloud agar login Google Anda tersimpan dan ikut di semua perangkat.';
+}
+async function cloudAuth(mode){
+  const em=$('cem').value.trim(),pw=$('cpw').value;cmsg2('');
+  if(!em||pw.length<8)return cmsg2('Isi email dan kata sandi (minimal 8 karakter).');
+  try{
+    const j=await sbReq(mode==='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{body:{email:em,password:pw}});
+    if(!j.access_token){cmsg2('Pendaftaran berhasil. Buka email Anda untuk konfirmasi, lalu tekan Masuk.');return}
+    setSess(j,em);await saveSess();$('cpw').value='';drawCloud();cmsg2('Berhasil masuk.');await cloudSync(true);
+  }catch(e){cmsg2(e.message)}
+}
+async function cloudOut(){
+  try{if(sbSess)await sbReq('/auth/v1/logout',{token:sbSess.at})}catch(e){}
+  sbSess=null;cloudSet.clear();await saveSess();drawCloud();cmsg2('Anda keluar dari akun cloud. Akun Google di perangkat ini tetap ada sampai dikunci.');
+}
+async function cloudRefreshAcc(email){const t=await fn('token',{email});await upsertAcc(t)}
+async function cloudSync(show){
+  if(!sbSess)return;let n=0,bad=[];
+  try{
+    const r=await fn('list');const emails=(r.accounts||[]).map(x=>x.email);
+    cloudSet.clear();emails.forEach(e=>cloudSet.add(e.toLowerCase()));
+    await Promise.all(emails.map(async em=>{try{await cloudRefreshAcc(em);n++}catch(e){bad.push(em+(e.message==='reauth'?' (perlu login Google lagi)':''))}}));
+    if(show)cmsg2(emails.length?n+' akun Google disinkronkan.'+(bad.length?' Gagal: '+bad.join(', '):''):'Belum ada akun Google di cloud. Tekan “+ Tambah akun Google”.');
+  }catch(e){if(show)cmsg2('Sinkron gagal: '+e.message)}
+  drawAccounts();load();
+}
+async function cloudEnsure(){
+  await Promise.all(accounts.filter(a=>isCloud(a.email)&&a.exp-Date.now()<120000).map(a=>cloudRefreshAcc(a.email).catch(()=>{})));
+}
+function cloudAdd(){
+  const id=$('cid').value.trim();
+  if(!id){$('cmsg').textContent='Isi Client ID dulu.';sheet('set');return}
+  if(!window.google||!google.accounts){alert('Library Google belum termuat. Coba lagi sebentar.');return}
+  if(!cclient)cclient=google.accounts.oauth2.initCodeClient({client_id:id,scope:SCOPE,ux_mode:'popup',select_account:true,prompt:'consent',
+    callback:async r=>{
+      if(r.error){alert('Gagal: '+r.error);return}
+      try{const t=await fn('exchange',{code:r.code});cloudSet.add(String(t.email).toLowerCase());await upsertAcc(t);load()}
+      catch(e){alert(e.message==='no_refresh_token'?'Google tidak mengirim refresh token. Cabut akses aplikasi ini di akun Google Anda (Keamanan > Aplikasi pihak ketiga), lalu tekan Tambah akun lagi.':'Gagal menyimpan akun ke cloud: '+e.message)}
+    }});
+  cclient.requestCode();
+}
+setInterval(()=>{if(!key||!sbSess||document.hidden)return;accounts.forEach(a=>{if(isCloud(a.email)&&a.exp-Date.now()<300000)cloudRefreshAcc(a.email).catch(()=>{})})},60000);
+
 /* ---------- daftar file ---------- */
 function queryFor(a){
   const qv=$('q').value.trim().replace(/\\/g,'\\\\').replace(/'/g,"\\'");const c=['trashed=false'];
@@ -457,7 +556,11 @@ async function collect(list,useTok){
   const errs=[];let bad=false;
   await Promise.all(list.map(async a=>{
     try{files.push(...await fetchPage(a,useTok?nextTok[a.email]:''))}
-    catch(e){if(e.message==='401'){a.exp=0;bad=true}errs.push(short(a.email)+(e.message==='401'?' (sambung ulang)':' ('+e.message+')'))}
+    catch(e){
+      if(e.message==='401'&&isCloud(a.email)){
+        try{await cloudRefreshAcc(a.email);const na=accounts.find(x=>x.email===a.email);files.push(...await fetchPage(na,useTok?nextTok[a.email]:''));return}catch(e2){}
+      }
+      if(e.message==='401'){a.exp=0;bad=true}errs.push(short(a.email)+(e.message==='401'?' (sambung ulang)':' ('+e.message+')'))}
   }));
   files.sort(cmp);
   if(bad){persist();drawAccounts()}
@@ -465,7 +568,7 @@ async function collect(list,useTok){
   render();
 }
 async function load(){
-  files=[];nextTok={};drawBC();const v=targets();
+  files=[];nextTok={};drawBC();if(sbSess&&cloudSet.size)await cloudEnsure();const v=targets();
   if(!v.length){render();return}
   $('st').textContent='Memuat…';await collect(v,false);
 }
@@ -590,7 +693,7 @@ async function dl(){
 }
 
 /* ---------- mulai ---------- */
-try{$('cid').value=localStorage.getItem('cid')||''}catch(e){}
+try{$('cid').value=localStorage.getItem('cid')||'';const _c=JSON.parse(localStorage.getItem('dg_sb')||'null');if(_c){$('sbu').value=_c.url||'';$('sbk').value=_c.key||''}}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 showLock();
 </script>

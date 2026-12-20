@@ -202,3 +202,13 @@ Tanggal: 20 Des 2026
 - Saat jalan karena push: menunggu GitHub Pages selesai deploy commit itu (maks. 6 menit) supaya ikon/manifest terbaru terbaca, lalu build, tanda tangan, dan buat Release `build-N` (ditandai latest) dengan catatan berisi pesan commit.
 - Satu build pada satu waktu (concurrency). versionCode = 100 + nomor run, jadi tiap APK bisa memperbarui yang terpasang.
 - Catatan: perubahan web saja (index.html) sebenarnya tidak butuh APK baru karena TWA memuat situs; rilis tetap dibuat agar sederhana. Bisa dipersempit ke `paths: twa/**, manifest, ikon` bila terlalu ramai.
+
+## Update: UI ala Google Drive + Supabase (20 Des 2026)
+- Permintaan: tampilan folder dulu (bukan langsung file), tampilan grid, hapus semua akses ke aplikasi Google Drive, samakan tab dengan aplikasi Drive, akun untuk menyimpan data login via Supabase (+ ajarkan detail).
+- UI: tab bawah Beranda / Berbintang / Dibagikan / File. Tab File = "Drive Saya": mulai dari folder akar semua akun, ketuk folder untuk masuk, breadcrumb, tombol Kembali Android naik satu folder. Beranda = file terbaru (tanpa folder), Berbintang = starred, Dibagikan = sharedWithMe. Kisi ala Drive (kartu dengan ikon folder besar) jadi tampilan awal; ada 4 tampilan. Urutan per tab (File: Nama A-Z, lainnya: Terbaru). Folder selalu di atas.
+- Akun & total penyimpanan dipindah ke sheet 👤 (kanan atas). Filter akun jadi chip.
+- Semua akses ke Drive dihapus: tombol ↗, Pratinjau Drive (iframe), webViewLink. File dibuka di dalam aplikasi: video/audio via streaming, gambar langsung, lainnya tombol Unduh (Google Docs diekspor PDF). Pemutar ikut riwayat (Kembali menutup pemutar). "Komputer" tidak dibuat: API Drive tidak menyediakannya.
+- Supabase (opsional, aktif bila URL + Publishable key diisi di ⚙️): sheet ☁️ Akun Cloud (daftar/masuk email+sandi). Akun Google ditambah lewat alur kode; refresh token disimpan terenkripsi (AES-GCM) di tabel `google_accounts` lewat Edge Function `google-auth`; token Google disegarkan otomatis, akun muncul di perangkat lain setelah masuk. Aplikasi menolak secret/service_role key.
+- Berkas baru: supabase/schema.sql, supabase/functions/google-auth/index.ts, docs/SUPABASE.md (panduan langkah demi langkah). Secrets Edge Function: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENC_KEY.
+- Diuji (jsdom + mock): navigasi folder, tab, riwayat, tampilan, pemutar, alur cloud, logika Edge Function. Belum diuji dengan Supabase/Google sungguhan atau di HP.
+- Catatan: tanpa refresh token, token Google habis ±1 jam; itu alasan memakai Supabase. Bila Google tidak mengirim refresh token, cabut akses aplikasi di akun Google lalu tambah akun lagi.

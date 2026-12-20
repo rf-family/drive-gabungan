@@ -57,6 +57,28 @@ input:focus{border-color:var(--a1)}
 .fic{width:44px;height:44px;border-radius:13px;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
 .fb{flex:1;min-width:0}.fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14.5px}
 .fm{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12.5px;overflow:hidden;white-space:nowrap}.fm span.d{width:8px;height:8px;border-radius:50%;flex:none}
+/* tampilan & urutan */
+.tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 10px}
+.tb select{padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--s);color:var(--fg);font-size:14px;max-width:46%}
+.seg{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--s)}
+.seg button{border:0;background:none;width:38px;height:34px;font-size:16px;cursor:pointer}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.fi.cp{padding:6px 10px;margin-bottom:4px;border-radius:12px;gap:10px}
+.cp .fic{width:28px;height:28px;font-size:16px;border-radius:9px}.cp .fn{font-size:13.5px;font-weight:500}
+.cm{color:var(--mut);font-size:11.5px;white-space:nowrap;flex:none}
+.gridv{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.gc{position:relative;background:var(--s);border:1px solid var(--line);border-radius:16px;padding:14px 10px 10px;text-align:center;cursor:pointer;min-width:0}
+.gc:active{background:var(--s2)}
+.gi{width:56px;height:56px;margin:0 auto 8px;border-radius:16px;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:30px}
+.gn{font-weight:600;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;min-height:34px}
+.gm{display:flex;justify-content:center;align-items:center;gap:5px;color:var(--mut);font-size:11.5px;margin-top:4px;white-space:nowrap;overflow:hidden}.gm .d{width:7px;height:7px;border-radius:50%;flex:none}
+.gx{position:absolute;top:6px;right:6px;width:28px;height:28px;font-size:13px;border-radius:9px}
+.dh,.dr{display:grid;grid-template-columns:minmax(0,1fr) 62px 74px 34px;gap:8px;align-items:center}
+.dh{padding:4px 12px 6px;color:var(--mut);font-size:12px}.dh span{cursor:pointer;white-space:nowrap}.dh span.on{color:var(--fg);font-weight:700}
+.dr{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:5px;cursor:pointer;font-size:12.5px}
+.dr:active{background:var(--s2)}.dn{display:flex;align-items:center;gap:8px;min-width:0}.dn .t{min-width:0}.dn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.dn small{display:block;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr .ds,.dr .dd{color:var(--mut);white-space:nowrap}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 /* sheets */
 #bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:55}
@@ -105,6 +127,7 @@ input:focus{border-color:var(--a1)}
   <div id="accs" class="hs"></div>
   <div class="search"><span>🔍</span><input id="q" placeholder="Cari file di semua akun…" oninput="deb()" autocomplete="off"></div>
   <div id="chips" class="hs"></div>
+  <div class="tb"><select id="sk" onchange="setSortKey(this.value)" aria-label="Urutkan"></select><button id="sd" class="chip" onclick="flipDir()"></button><button id="ff" class="chip" onclick="toggleFF()">📁 Folder dulu</button><div class="seg" id="vw"></div></div>
   <div class="mut" id="st" style="margin:2px 2px 8px"></div>
   <div id="list"></div>
   <button id="more" class="btn" onclick="more()" style="display:none;margin-top:6px">Muat lebih banyak</button>
@@ -145,6 +168,10 @@ const LOCK_MS=60000,FILE_MS=300000;
 const COLORS=['#6d7cff','#35c7ff','#ff7ab6','#ffb84d','#4ade80','#c084fc'];
 const CH=[['','Semua'],['video/','Video'],['image/','Gambar'],['application/pdf','PDF'],['application/vnd.google-apps.document','Dokumen'],['application/vnd.google-apps.folder','Folder']];
 let accounts=[],files=[],shown=[],client=null,key=null,fileOk=0,hiddenAt=0,flt='',accSel='',nextTok={},pid=0,ctl=null,curUrl=null,curF=null,curA=null,fpCb=null,dt=null;
+let view='list',sk='mod',sd='desc',ff=false;
+const SK={mod:{l:'Diubah',api:'modifiedTime',v:f=>+new Date(f.modifiedTime)||0,d:'desc'},cre:{l:'Dibuat',api:'createdTime',v:f=>+new Date(f.createdTime)||0,d:'desc'},name:{l:'Nama',api:'name_natural',v:f=>f.name||'',d:'asc'},size:{l:'Ukuran',api:'quotaBytesUsed',v:f=>+f.quotaBytesUsed||+f.size||0,d:'desc'},type:{l:'Tipe',api:'',v:f=>f.mimeType||'',d:'asc'},acc:{l:'Akun',api:'',v:f=>f.acc||'',d:'asc'}};
+const VIEWS=[['list','☰','Daftar'],['compact','≡','Ringkas'],['grid','▦','Kisi'],['det','▤','Detail']];
+try{const P=JSON.parse(localStorage.getItem('dg_pref')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;if(SK[P.sk]){sk=P.sk;sd=P.sd==='asc'?'asc':'desc'}ff=!!P.ff}catch(e){}
 
 /* ---------- util ---------- */
 const fmt=(b,z)=>{b=+b;if(!b)return z||'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
@@ -283,8 +310,30 @@ function drawAccounts(){
 }
 function drawChips(){
   $('chips').innerHTML=CH.map((c,i)=>`<button class="chip${flt===c[0]?' on':''}" onclick="setF(${i})">${c[1]}</button>`).join('');
+  drawToolbar();
 }
 function setF(i){flt=CH[i][0];drawChips();load()}
+function savePref(){try{localStorage.setItem('dg_pref',JSON.stringify({view,sk,sd,ff}))}catch(e){}}
+function dirLabel(){const a=sd==='asc';if(sk==='mod'||sk==='cre')return a?'⬆ Terlama':'⬇ Terbaru';if(sk==='size')return a?'⬆ Terkecil':'⬇ Terbesar';return a?'⬆ A → Z':'⬇ Z → A'}
+function drawToolbar(){
+  $('sk').innerHTML=Object.keys(SK).map(k=>`<option value="${k}"${k===sk?' selected':''}>Urut: ${SK[k].l}</option>`).join('');
+  $('sd').textContent=dirLabel();$('ff').classList.toggle('on',ff);
+  $('vw').innerHTML=VIEWS.map(v=>`<button class="${view===v[0]?'on':''}" onclick="setView('${v[0]}')" aria-label="${v[2]}" title="${v[2]}">${v[1]}</button>`).join('');
+}
+function setView(v){view=v;savePref();drawToolbar();render()}
+function setSortKey(k){if(!SK[k])return;sk=k;sd=SK[k].d;savePref();drawToolbar();load()}
+function sortBy(k){if(sk===k)sd=sd==='asc'?'desc':'asc';else{sk=k;sd=SK[k].d}savePref();drawToolbar();load()}
+function flipDir(){sd=sd==='asc'?'desc':'asc';savePref();drawToolbar();load()}
+function toggleFF(){ff=!ff;savePref();drawToolbar();load()}
+const isF=f=>(f.mimeType||'').includes('folder');
+function cmp(x,y){
+  if(ff){const a=isF(x),b=isF(y);if(a!==b)return a?-1:1}
+  const K=SK[sk],a=K.v(x),b=K.v(y);
+  let r=typeof a==='string'?a.localeCompare(b,'id',{numeric:true,sensitivity:'base'}):a-b;
+  if(r)return sd==='desc'?-r:r;
+  return (x.name||'').localeCompare(y.name||'','id',{numeric:true,sensitivity:'base'});
+}
+function orderParam(){const K=SK[sk];const o=K.api?K.api+(sd==='desc'?' desc':''):'modifiedTime desc';return (ff?'folder,':'')+o}
 
 /* ---------- daftar file ---------- */
 function query(){
@@ -294,7 +343,7 @@ function query(){
   return c.join(' and ');
 }
 async function fetchPage(a,tok){
-  let u='https://www.googleapis.com/drive/v3/files?pageSize=50&orderBy=modifiedTime desc&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)&q='+encodeURIComponent(query());
+  let u='https://www.googleapis.com/drive/v3/files?pageSize=50&orderBy='+encodeURIComponent(orderParam())+'&fields=nextPageToken,files(id,name,mimeType,size,quotaBytesUsed,modifiedTime,createdTime,webViewLink)&q='+encodeURIComponent(query());
   if(tok)u+='&pageToken='+encodeURIComponent(tok);
   const d=await api(u,a.token);nextTok[a.email]=d.nextPageToken||'';
   return d.files.map(f=>({...f,acc:a.email}));
@@ -305,7 +354,7 @@ async function collect(list,useTok){
     try{files.push(...await fetchPage(a,useTok?nextTok[a.email]:''))}
     catch(e){if(e.message==='401'){a.exp=0;bad=true}errs.push(short(a.email)+(e.message==='401'?' (sambung ulang)':' ('+e.message+')'))}
   }));
-  files.sort((x,y)=>new Date(y.modifiedTime)-new Date(x.modifiedTime));
+  files.sort(cmp);
   if(bad){persist();drawAccounts()}
   $('st').textContent=errs.length?'Gagal: '+errs.join(', '):'';
   render();
@@ -319,10 +368,17 @@ async function more(){const v=valid().filter(a=>nextTok[a.email]);if(v.length){$
 function deb(){clearTimeout(dt);dt=setTimeout(load,450)}
 function render(){
   shown=files.filter(f=>!accSel||f.acc===accSel);
-  $('list').innerHTML=shown.map((f,i)=>{
-    const folder=f.mimeType.includes('folder');
-    return `<div class="fi" onclick="openF(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><span>${folder?'Folder':fmt(f.size)}</span><span>•</span><span>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</span></div></div><button class="ib sm" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button></div>`;
-  }).join('')||`<div class="empty">${accounts.length?(valid().length?'Tidak ada file.':'Sambungkan ulang akun untuk melihat file.'):'Hubungkan akun Google untuk mulai.'}</div>`;
+  const L=$('list'),D=f=>new Date(f.modifiedTime).toLocaleDateString('id-ID'),S=f=>isF(f)?'Folder':fmt(f.size),X=i=>`<button class="ib sm" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button>`;
+  L.className=view==='grid'?'gridv':'';
+  let h;
+  if(view==='compact')h=shown.map((f,i)=>`<div class="fi cp" onclick="openF(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div></div><span class="cm">${S(f)} · ${D(f)}</span>${X(i)}</div>`).join('');
+  else if(view==='grid')h=shown.map((f,i)=>`<div class="gc" onclick="openF(${i})"><button class="ib gx" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button><div class="gi">${ico(f.mimeType)}</div><div class="gn">${esc(f.name)}</div><div class="gm"><span class="d" style="background:${col(f.acc)}"></span><span>${S(f)} · ${D(f)}</span></div></div>`).join('');
+  else if(view==='det'){
+    const hd=(k,t)=>`<span class="${sk===k?'on':''}" onclick="sortBy('${k}')">${t}${sk===k?(sd==='asc'?' ▲':' ▼'):''}</span>`;
+    const dd=f=>new Date(f.modifiedTime).toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    h=shown.length?`<div class="dh">${hd('name','Nama')}${hd('size','Ukuran')}${hd('mod','Diubah')}<span></span></div>`+shown.map((f,i)=>`<div class="dr" onclick="openF(${i})"><div class="dn"><span class="fic" style="width:30px;height:30px;font-size:16px;border-radius:9px">${ico(f.mimeType)}</span><div class="t"><b>${esc(f.name)}</b><small>${esc(short(f.acc))}</small></div></div><div class="ds">${S(f)}</div><div class="dd">${dd(f)}</div>${X(i)}</div>`).join(''):'';
+  }else h=shown.map((f,i)=>`<div class="fi" onclick="openF(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><span>${S(f)}</span><span>•</span><span>${D(f)}</span></div></div>${X(i)}</div>`).join('');
+  L.innerHTML=h||`<div class="empty">${accounts.length?(valid().length?'Tidak ada file.':'Sambungkan ulang akun untuk melihat file.'):'Hubungkan akun Google untuk mulai.'}</div>`;
   $('more').style.display=Object.values(nextTok).some(Boolean)?'block':'none';
 }
 

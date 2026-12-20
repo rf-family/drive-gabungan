@@ -145,7 +145,7 @@ input,select{font-size:16px}
 /* ---- pemutar v4: gestur, zoom, kontrol sendiri ---- */
 #pw{position:relative;flex:1;min-height:0;background:#000;border-radius:14px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #pw:fullscreen{border-radius:0;width:100vw;height:100vh}
-#pv,#pimg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;will-change:transform;background:#000;border:0}
+#pv,#pimg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;background:#000;border:0}
 #pimg{display:none}
 #pg{position:absolute;inset:0;touch-action:none}
 #pfx{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:99px;background:rgba(0,0,0,.65);font-weight:700;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}
@@ -163,6 +163,7 @@ input,select{font-size:16px}
 #pph{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;color:#bbb;word-break:break-word}
 #pph .big{font-size:72px}#pph .big svg{width:84px;height:84px;fill:#c4c7d4}
 #pw.doc #pc{display:none}
+#pst{position:absolute;left:8px;top:8px;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-width:calc(100% - 16px);display:none;pointer-events:none;z-index:3}
 </style>
 </head>
 <body>
@@ -285,13 +286,14 @@ input,select{font-size:16px}
     <div id="pph"></div>
     <div id="pg"></div>
     <div id="pfx"></div>
+    <pre id="pst"></pre>
     <div id="pc">
       <div class="r1 vo"><span id="pcur">0:00</span><input id="psk" type="range" min="0" max="1000" value="0" step="1" aria-label="Posisi"><span id="pdur">0:00</span></div>
       <div class="r2">
         <button class="vo" onclick="seekBy(-10)" aria-label="Mundur 10 detik">⏪ 10</button><button id="pp" class="vo" onclick="ppToggle()" aria-label="Putar atau jeda">▶</button><button class="vo" onclick="seekBy(10)" aria-label="Maju 10 detik">10 ⏩</button>
         <span class="sp"></span>
         <button onclick="zBtn(1/1.5)" aria-label="Perkecil">－</button><button onclick="zBtn(1.5)" aria-label="Perbesar">＋</button>
-        <button id="pip" class="vo" onclick="togglePip()" aria-label="Mengambang di atas aplikasi lain" style="display:none">⧉</button><button id="pfs" onclick="toggleFS()" aria-label="Layar penuh">⛶</button>
+        <button class="vo" onclick="toggleStats()" aria-label="Info pemutaran">ⓘ</button><button id="pip" class="vo" onclick="togglePip()" aria-label="Mengambang di atas aplikasi lain" style="display:none">⧉</button><button id="pfs" onclick="toggleFS()" aria-label="Layar penuh">⛶</button>
       </div>
     </div>
   </div>
@@ -731,6 +733,7 @@ function stopMedia(){
   const v=$('pv');v.pause();v.removeAttribute('src');v.load();
   if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
   const im=$('pimg');im.removeAttribute('src');im.style.display='none';v.style.display='block';
+  clearInterval(stT);G2={};$('pst').style.display='none';
   $('pw').style.display='block';$('pw').classList.remove('img','doc','hide');$('pph').style.display='none';zReset();syncCtl();$('pm').textContent='';
 }
 /* kunci keyboard selama pemutar terbuka */
@@ -851,11 +854,12 @@ function fmtT(t){t=Math.max(0,Math.floor(+t||0));const h=Math.floor(t/3600),m=Ma
 function syncCtl(){$('pp').textContent='▶';$('pcur').textContent='0:00';$('pdur').textContent='0:00';$('psk').value=0}
 function ppToggle(){if(V.paused)V.play().catch(()=>{});else V.pause()}
 function seekBy(sec){const d=V.duration;V.currentTime=Math.max(0,Math.min(isFinite(d)?d:1e9,V.currentTime+sec));showCtl()}
-function showCtl(keep){const w=$('pw');w.classList.remove('hide');clearTimeout(ctlT);if(!keep&&!V.paused&&!w.classList.contains('img'))ctlT=setTimeout(()=>w.classList.add('hide'),3500)}
+function showCtl(keep){const w=$('pw');w.classList.remove('hide');updProg();clearTimeout(ctlT);if(!keep&&!V.paused&&!w.classList.contains('img'))ctlT=setTimeout(()=>w.classList.add('hide'),3500)}
 function toggleCtl(){const w=$('pw');if(w.classList.contains('hide'))showCtl();else{w.classList.add('hide');clearTimeout(ctlT)}}
 V.addEventListener('play',()=>{$('pp').textContent='⏸';showCtl()});
 V.addEventListener('pause',()=>{$('pp').textContent='▶';showCtl(true)});
-V.addEventListener('timeupdate',()=>{if(!seeking){const d=V.duration;$('psk').value=d?Math.round(V.currentTime/d*1000):0;$('pcur').textContent=fmtT(V.currentTime)}});
+function updProg(){if(!seeking){const d=V.duration;$('psk').value=d?Math.round(V.currentTime/d*1000):0;$('pcur').textContent=fmtT(V.currentTime)}}
+V.addEventListener('timeupdate',()=>{if(!$('pw').classList.contains('hide'))updProg()});
 V.addEventListener('durationchange',()=>{$('pdur').textContent=fmtT(V.duration)});
 let spd=0;
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.dg==='spd')spd=e.data.bps});
@@ -885,10 +889,36 @@ document.addEventListener('fullscreenchange',()=>{
   if(!on){try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}}
   zClamp();zApply();
 });
+/* ---------- info pemutaran: membedakan jaringan lambat vs perangkat kesulitan memproses video ---------- */
+let stT=0,G2={};
+function bufAhead(){const b=V.buffered,t=V.currentTime;for(let i=0;i<b.length;i++)if(t>=b.start(i)-0.3&&t<=b.end(i))return b.end(i)-t;return 0}
+function statsText(){
+  const q=V.getVideoPlaybackQuality?V.getVideoPlaybackQuality():null,tot=q?q.totalVideoFrames:0,dr=q?q.droppedVideoFrames:0;
+  const dT=tot-(G2.tot||0),dD=dr-(G2.dr||0);G2.tot=tot;G2.dr=dr;
+  const buf=bufAhead(),d=V.duration,sz=curF?+curF.size||0:0,need=(sz&&isFinite(d)&&d>0)?sz/d:0,cn=navigator.connection||{};
+  let v='Normal: tidak ada tanda masalah.';
+  if(!V.paused&&dT>=10&&dD/dT>0.1)v='Banyak frame dibuang ('+dD+' dari '+dT+' per detik): perangkat kesulitan memproses video ini (resolusi, codec, atau fps tinggi). Bukan masalah jaringan. Coba matikan Hemat Daya, tutup aplikasi lain, atau putar dengan aplikasi pemutar bawaan.';
+  else if(!V.paused&&buf<2)v='Buffer di depan tipis ('+buf.toFixed(1)+' dtk): kemungkinan besar jaringan/unduhan.'+(spd&&need&&spd<need?' Unduhan '+fmt(spd)+'/dtk lebih lambat dari kebutuhan video.':'');
+  return ['Resolusi  '+(V.videoWidth||'?')+'×'+(V.videoHeight||'?'),
+    'Frame     '+tot+' total, '+dr+' dibuang'+(tot?' ('+(dr/tot*100).toFixed(1)+'%)':''),
+    'Per detik '+dT+' frame, '+dD+' dibuang',
+    'Buffer    '+buf.toFixed(1)+' dtk di depan',
+    'Unduhan   '+(spd?fmt(spd)+'/dtk':'-')+'  (butuh ±'+(need?fmt(need)+'/dtk':'?')+')',
+    'Jaringan  '+(cn.effectiveType||'?')+(cn.downlink?' '+cn.downlink+' Mbps':''),
+    'Status    '+(V.paused?'jeda':'putar')+', readyState '+V.readyState,
+    'Cache     '+(mc?fmt(mc):'mati'),
+    '=> '+v].join('\n');
+}
+function statsTick(){$('pst').textContent=statsText()}
+function toggleStats(){
+  const el=$('pst');clearInterval(stT);
+  if(el.style.display==='block'){el.style.display='none';return}
+  G2={};el.style.display='block';statsTick();stT=setInterval(statsTick,1000);showCtl();
+}
 /* zoom: cubit dua jari, tombol ＋/－, ketuk 2x di tengah; geser satu jari saat diperbesar */
 const zt=()=>$('pimg').style.display==='block'?$('pimg'):V;
-function zApply(){const t=zt();t.style.transform=Z.s===1?'':'translate('+Z.x+'px,'+Z.y+'px) scale('+Z.s+')'}
-function zReset(){Z.s=1;Z.x=Z.y=0;V.style.transform='';$('pimg').style.transform=''}
+function zApply(){const t=zt();t.style.transform=Z.s===1?'':'translate('+Z.x+'px,'+Z.y+'px) scale('+Z.s+')';t.style.willChange=Z.s===1?'':'transform'}
+function zReset(){Z.s=1;Z.x=Z.y=0;V.style.transform='';$('pimg').style.transform='';V.style.willChange='';$('pimg').style.willChange=''}
 function zClamp(){const w=$('pw').clientWidth,h=$('pw').clientHeight;Z.s=Math.max(1,Math.min(6,Z.s));Z.x=Math.min(0,Math.max(w*(1-Z.s),Z.x));Z.y=Math.min(0,Math.max(h*(1-Z.s),Z.y));if(Z.s===1){Z.x=0;Z.y=0}}
 function zAt(cx,cy,ns){ns=Math.max(1,Math.min(6,ns));const k=ns/Z.s;Z.x=cx-(cx-Z.x)*k;Z.y=cy-(cy-Z.y)*k;Z.s=ns;zClamp();zApply()}
 function zBtn(d){const w=$('pw');zAt(w.clientWidth/2,w.clientHeight/2,Z.s*d);showCtl()}

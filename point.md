@@ -243,3 +243,10 @@ Tanggal: 20 Des 2026
 - Syarat geser: >70 px, dominan horizontal, <0,9 dtk, tidak sedang diperbesar (saat zoom, geser = menggeser gambar). Tombol ‹ › di bilah atas dan tombol Next/Previous di notifikasi media sebagai alternatif.
 - Di ujung daftar muncul "Ini file terakhir/pertama". Bila sandi file sudah kedaluwarsa, pemutar ditutup lalu diminta sandi file. Pindah file tidak menambah entri tombol Kembali. File dari riwayat (di luar daftar) tidak bisa digeser.
 - File non-media kini tampil dengan ikon di area pemutar supaya tetap bisa digeser.
+
+## Tanya jawab: video masih patah-patah (20 Des 2026)
+- "Patah-patah" bisa dua hal: (a) jaringan lambat, video berhenti menunggu data (buffering); (b) perangkat kesulitan memproses/menampilkan video, frame terlewat. Dari sisi pengembang tidak bisa dibedakan, jadi ditambah panel info.
+- Panel info pemutaran (tombol ⓘ di kontrol pemutar): resolusi, frame total/dibuang (getVideoPlaybackQuality), frame per detik, buffer di depan, kecepatan unduh vs kebutuhan video, jenis jaringan, status, ukuran cache, plus kesimpulan otomatis: banyak frame dibuang (>10% dan >=10 frame/dtk) = perangkat; buffer < 2 dtk = jaringan.
+- Optimasi kecil: will-change:transform hanya saat zoom (sebelumnya selalu aktif, bisa memaksa komposisi GPU saat tanpa zoom), pembaruan DOM progres hanya saat kontrol terlihat.
+- Langkah uji mandiri: (1) buka ⓘ saat patah-patah dan lihat kesimpulan; (2) coba cache video "Mati" di Pengaturan (menguji pengaruh cache/prefetch); (3) coba "Putar via unduh" (file penuh di perangkat): mulus = penyebab jaringan; tetap patah = penyebab pemrosesan video di perangkat (resolusi/codec/fps tinggi, hemat daya).
+- Dugaan kuat untuk file rekaman layar (Screenrecorder, 400 MB-1,3 GB): bitrate tinggi dan frame rate variabel; beberapa HP kesulitan di WebView/Chrome meski mulus di pemutar bawaan.

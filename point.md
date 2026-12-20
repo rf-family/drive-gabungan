@@ -212,3 +212,9 @@ Tanggal: 20 Des 2026
 - Berkas baru: supabase/schema.sql, supabase/functions/google-auth/index.ts, docs/SUPABASE.md (panduan langkah demi langkah). Secrets Edge Function: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENC_KEY.
 - Diuji (jsdom + mock): navigasi folder, tab, riwayat, tampilan, pemutar, alur cloud, logika Edge Function. Belum diuji dengan Supabase/Google sungguhan atau di HP.
 - Catatan: tanpa refresh token, token Google habis ±1 jam; itu alasan memakai Supabase. Bila Google tidak mengirim refresh token, cabut akses aplikasi di akun Google lalu tambah akun lagi.
+
+## Tanya jawab: akun Google tidak login di HP (20 Des 2026)
+- Pertanyaan: jika akun Google pemilik data Drive tidak login di HP, apakah tetap bisa login di aplikasi?
+- Jawaban: HP tidak perlu punya akun Google itu. Login Google (email, sandi, 2FA) hanya perlu SEKALI saat menambah akun, lewat jendela login Google di aplikasi; bisa dilakukan di perangkat/browser mana pun. Setelah itu, bila Akun Cloud (Supabase) aktif, refresh token tersimpan di server dan HP lain cukup masuk akun cloud.
+- Tanpa Akun Cloud: tiap token hanya berlaku ±1 jam, lalu perlu login Google lagi.
+- Hal yang bisa memutus: akses dicabut di akun Google, tidak dipakai ±6 bulan, atau layar persetujuan OAuth masih berstatus "Testing" (refresh token kedaluwarsa 7 hari). Solusi: ubah ke "In production" di Google Cloud > OAuth consent screen (cukup untuk pemakaian pribadi, akan ada peringatan "belum diverifikasi").

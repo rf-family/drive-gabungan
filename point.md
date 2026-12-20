@@ -212,3 +212,13 @@ Tanggal: 20 Des 2026
 - Berkas baru: supabase/schema.sql, supabase/functions/google-auth/index.ts, docs/SUPABASE.md (panduan langkah demi langkah). Secrets Edge Function: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENC_KEY.
 - Diuji (jsdom + mock): navigasi folder, tab, riwayat, tampilan, pemutar, alur cloud, logika Edge Function. Belum diuji dengan Supabase/Google sungguhan atau di HP.
 - Catatan: tanpa refresh token, token Google habis ±1 jam; itu alasan memakai Supabase. Bila Google tidak mengirim refresh token, cabut akses aplikasi di akun Google lalu tambah akun lagi.
+
+## Update: riwayat, ganti sandi, unduh, gestur pemutar, zoom, mengambang (20 Des 2026)
+- Permintaan: riwayat terakhir dibuka; pengaturan ganti password; aktifkan download; ketuk kanan/kiri geser 10 detik; zoom in/out saat video; putar video di atas aplikasi lain.
+- Riwayat: 30 file terakhir dibuka, tampil di tab Beranda ("Terakhir dibuka", 8 teratas, tombol Hapus). Tersimpan terenkripsi (kunci sandi aplikasi), bisa dihapus dari Pengaturan, ikut terhapus saat atur ulang. Dibuka dari riwayat tetap minta sandi file.
+- Ganti sandi (Pengaturan > Ganti sandi): sandi aplikasi (verifikasi sandi lama, lalu data akun, sesi cloud, dan riwayat dienkripsi ulang dengan kunci baru) dan sandi file (terpisah, verifikasi sandi file lama).
+- Unduh: tombol ⬇ Unduh di pemutar untuk semua file; lewat service worker `_dl/` (streaming, tanpa batas 300 MB, progres di notifikasi unduhan; Google Docs diekspor PDF). Saklar "Izinkan unduh file" di Pengaturan (default aktif). Cadangan: blob bila SW belum aktif.
+- Pemutar baru dengan kontrol sendiri: ketuk 2x kiri/kanan = ∓10 detik (ketuk lagi menambah), tombol ⏪10 ⏯ 10⏩, slider, ketuk 1x tampil/sembunyi kontrol, ketuk 2x tengah = zoom 2,5x, cubit dua jari zoom 1-6x, geser saat zoom, tombol ＋/－, layar penuh (kunci landscape untuk video lebar), mode mengambang (PiP). Gambar juga bisa di-zoom.
+- Mengambang di atas aplikasi lain memakai Picture-in-Picture Chrome. Tidak perlu ubah APK (TWA dijalankan oleh Chrome); ketersediaan tergantung versi Android/Chrome. Tombol ⧉ hanya tampil bila didukung. Saat PiP aktif aplikasi tidak terkunci otomatis. Belum diuji di HP.
+- Keyboard tetap terkunci saat pemutar terbuka.
+- Diuji (jsdom/mock): riwayat, enkripsi ulang saat ganti sandi, unduh, gestur, zoom, PiP, SW _dl. Belum di HP.

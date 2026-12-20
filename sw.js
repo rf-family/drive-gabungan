@@ -1,5 +1,5 @@
 // Service Worker: (1) streaming video Drive dengan header Authorization + Range, (2) cache cangkang aplikasi
-const CACHE='dg-v6',MEDIA='dg-media',CH=2*1024*1024,TTL=7*86400e3,IDX='https://cache.local/_index',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='dg-v7',MEDIA='dg-media',CH=2*1024*1024,TTL=7*86400e3,IDX='https://cache.local/_index',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
@@ -54,6 +54,21 @@ async function download(u,id){
 let chain=Promise.resolve();
 const serial=fn=>{const p=chain.then(fn,fn);chain=p.catch(()=>{});return p};
 const inflight=new Map();
+const AHEAD_MAX=3;
+let ev=[],lastSpd=0;
+function noteSpeed(t0,t1,b){
+  const n=Date.now();ev.push([t0,t1,b]);ev=ev.filter(x=>n-x[1]<8000);
+  if(n-lastSpd<1000)return;lastSpd=n;
+  const a=Math.min(...ev.map(x=>x[0])),z=Math.max(...ev.map(x=>x[1])),sum=ev.reduce((s,x)=>s+x[2],0);
+  const bps=sum/Math.max(1,(z-a)/1000);
+  self.clients.matchAll({type:'window'}).then(cs=>cs.forEach(c=>c.postMessage({dg:'spd',bps}))).catch(()=>{});
+}
+function prefetch(id,i,tok,size,limit){
+  const ahead=limit>=16*CH?AHEAD_MAX:1,lastF=Math.floor((size-1)/CH);
+  for(let k=i+1;k<=Math.min(i+ahead,lastF);k++){
+    (async()=>{const c=await caches.open(MEDIA);if(await c.match('https://cache.local/'+id+'/'+k))return;await getChunk(id,k,tok,size,limit)})().catch(()=>{});
+  }
+}
 async function loadIdx(c){try{const r=await c.match(IDX);if(r)return await r.json()}catch(e){}return{c:{},n:0}}
 async function saveIdx(c,x){await c.put(IDX,new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}))}
 function getChunk(id,i,tok,size,limit){
@@ -66,10 +81,11 @@ function getChunk(id,i,tok,size,limit){
       serial(async()=>{const x=await loadIdx(c),m=x.c[key];if(m&&Date.now()-m[1]>60000){m[1]=Date.now();await saveIdx(c,x)}});
       return b;
     }
-    const s=i*CH,e=Math.min(s+CH-1,size-1);
+    const s=i*CH,e=Math.min(s+CH-1,size-1),t0=Date.now();
     const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+s+'-'+e}});
     if(res.status!==206&&res.status!==200){const er=new Error('Drive HTTP '+res.status);er.status=res.status;throw er}
     const b=new Uint8Array(await res.arrayBuffer());
+    noteSpeed(t0,Date.now(),b.length);
     if(b.length!==e-s+1){const er=new Error('Potongan tidak lengkap');er.status=502;throw er}
     await serial(async()=>{
       const x=await loadIdx(c),now=Date.now();
@@ -90,6 +106,7 @@ function getChunk(id,i,tok,size,limit){
 }
 async function cachedStream(id,tok,size,type,start,end,limit){
   const first=Math.floor(start/CH),last=Math.floor(end/CH);
+  prefetch(id,first,tok,size,limit);
   let b0;
   try{b0=await getChunk(id,first,tok,size,limit)}catch(e){return new Response(String(e.message),{status:e.status||502})}
   let i=first;
@@ -98,6 +115,7 @@ async function cachedStream(id,tok,size,type,start,end,limit){
       if(i>last){ctrl.close();return}
       const b=i===first?b0:await getChunk(id,i,tok,size,limit);
       const off=i===first?start-i*CH:0,to=i===last?end-i*CH+1:b.length;
+      prefetch(id,i,tok,size,limit);
       ctrl.enqueue(b.subarray(off,to));i++;
       if(i>last)ctrl.close();
     }catch(e){ctrl.error(e)}

@@ -158,3 +158,11 @@ Tanggal: 20 Des 2026
 - APK tidak bisa dibuat di sini (tidak ada Android SDK/jaringan); belum diuji di HP.
 - Login Google memakai jendela popup; di dalam TWA ini belum teruji. Jika gagal, pakai versi PWA dari Chrome (kode sama) dan laporkan pesannya.
 - Streaming video lewat Service Worker belum terkonfirmasi berhasil di HP.
+
+## Sesi baru: kerja bareng repo & PR (20 Des 2026)
+- Permintaan: kerjakan repo https://github.com/rf-family/drive-gabungan bersama, dan Claude harus bisa membuat pull request.
+- Hasil cek: repo bisa di-clone (baca) dari lingkungan Claude, tetapi push ditolak (tidak ada kredensial/token GitHub). PR langsung dari Claude belum bisa; Claude menyiapkan branch, commit, dan berkas patch untuk Anda terapkan.
+- Isi repo terbaca: .github/workflows/jekyll-docker.yml (CI build Jekyll, bukan build APK; jalan tiap push/PR ke main), .well-known/assetlinks.json dan assetlinks.json (package io.github.xdrive, sidik jari terisi), .nojekyll, index.html, sw.js, manifest.webmanifest, ikon, point.md.
+- Catatan: assetlinks hanya dipakai Android bila terlayani di https://rf-family.github.io/.well-known/assetlinks.json (repo `rf-family.github.io`). Di repo proyek ini ia terlayani di /drive-gabungan/..., jadi tidak dipakai untuk verifikasi TWA.
+- Workflow Jekyll kemungkinan tidak perlu (situs statis murni); kandidat PR: hapus atau ganti.
+- Opsi agar Claude bisa membuat PR sendiri: beri akses tulis (misal fine-grained token terbatas ke repo ini) di lingkungan yang mengizinkan, atau pakai Claude Code/GitHub app. Jangan tempel token di chat biasa.

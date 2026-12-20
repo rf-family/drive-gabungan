@@ -19,7 +19,7 @@ button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var
 a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
 
 #pl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;flex-direction:column;padding:12px;gap:8px}
-#pl .top{display:flex;gap:8px;align-items:center;color:#fff}#pt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#pl .top{flex-wrap:wrap;display:flex;gap:8px;align-items:center;color:#fff}#pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 #pv,#pf{width:100%;flex:1;min-height:0;background:#000;border:0;border-radius:10px}#pf{display:none}
 #pm{color:#ccc;font-size:13px;min-height:18px}
 .play{font-weight:600}
@@ -63,9 +63,9 @@ a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;bord
 </table></div>
 
 <div id="pl">
-  <div class="top"><span id="pt"></span><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
+  <div class="top"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
   <div id="pm"></div>
-  <video id="pv" controls playsinline onloadeddata="$('pm').textContent=''" onerror="if(this.getAttribute('src'))$('pm').textContent='Gagal memutar: format tidak didukung atau token kedaluwarsa (tambah akun lagi). Coba Pratinjau Drive.'"></video>
+  <video id="pv" controls playsinline onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
   <iframe id="pf" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </div>
 
@@ -91,39 +91,40 @@ async function onToken(r){
   try{
     const about=await api('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota',r.access_token);
     const email=about.user.emailAddress;
-    const a={email,token:r.access_token,quota:about.storageQuota};
+    const a={email,token:r.access_token,quota:about.storageQuota,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
     const i=accounts.findIndex(x=>x.email===email);
     if(i>=0)accounts[i]=a;else accounts.push(a);
-    drawAccounts();load();
+    persist();drawAccounts();load();
   }catch(e){alert('Gagal membaca akun: '+e.message)}
 }
 function drawAccounts(){
   $('accs').innerHTML=accounts.map(a=>{
     const l=+a.quota.limit||0,u=+a.quota.usage||0;
-    return `<div class="acc"><div style="flex:1"><b>${esc(a.email)}</b><div class="mut">${fmt(u)}${l?' / '+fmt(l):''}</div>${l?`<div class="bar"><i style="width:${Math.min(100,u/l*100)}%"></i></div>`:''}</div><button onclick="rm('${esc(a.email)}')">Lepas</button></div>`}).join('')||'Belum ada akun.';
+    return `<div class="acc"><div style="flex:1"><b>${esc(a.email)}</b>${a.exp<Date.now()?' <span class="mut">(perlu sambung ulang)</span>':''}<div class="mut">${fmt(u)}${l?' / '+fmt(l):''}</div>${l?`<div class="bar"><i style="width:${Math.min(100,u/l*100)}%"></i></div>`:''}</div>${a.exp<Date.now()?`<button class="p" onclick="reconnect('${esc(a.email)}')">Sambung ulang</button> `:''}<button onclick="rm('${esc(a.email)}')">Lepas</button></div>`}).join('')||'Belum ada akun.';
   const tu=accounts.reduce((s,a)=>s+(+a.quota.usage||0),0),tl=accounts.reduce((s,a)=>s+(+a.quota.limit||0),0);
   $('total').textContent=accounts.length?`Total gabungan: ${fmt(tu)}${tl?' dari '+fmt(tl):''}`:'';
   $('fa').innerHTML='<option value="">Semua akun</option>'+accounts.map(a=>`<option>${esc(a.email)}</option>`).join('');
 }
-function rm(e){accounts=accounts.filter(a=>a.email!==e);files=files.filter(f=>f.acc!==e);drawAccounts();render()}
+function rm(e){accounts=accounts.filter(a=>a.email!==e);files=files.filter(f=>f.acc!==e);persist();drawAccounts();render()}
 async function load(){
-  if(!accounts.length)return;
+  if(!accounts.some(a=>a.exp>Date.now()))return;
   $('st').textContent='Memuat…';
   const q=$('q').value.trim().replace(/'/g,"\\'"),t=$('ft').value;
   let cond=['trashed=false'];
   if(q)cond.push(`name contains '${q}'`);
   if(t)cond.push(t.endsWith('/')?`mimeType contains '${t}'`:`mimeType='${t}'`);
   const url='https://www.googleapis.com/drive/v3/files?pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&q='+encodeURIComponent(cond.join(' and '));
-  files=[];const errs=[];
-  await Promise.all(accounts.map(async a=>{
+  files=[];const errs=[];let bad=false;
+  await Promise.all(accounts.filter(a=>a.exp>Date.now()).map(async a=>{
     try{const d=await api(url,a.token);d.files.forEach(f=>files.push({...f,acc:a.email}))}
-    catch(e){errs.push(a.email+(e.message==='401'?' (token kedaluwarsa, tambah akun lagi)':''))}
+    catch(e){if(e.message==='401'){a.exp=0;bad=true}errs.push(a.email+(e.message==='401'?' (token kedaluwarsa, tambah akun lagi)':''))}
   }));
+  if(bad){persist();drawAccounts()}
   files.sort((x,y)=>new Date(y.modifiedTime)-new Date(x.modifiedTime));
   $('st').textContent=errs.length?'Gagal: '+errs.join(', '):'';
   render();
 }
-let shown=[],pid=0;
+let shown=[],pid=0,ctl=null,curUrl=null,curF=null,curA=null;
 function render(){
   const fa=$('fa').value;shown=files.filter(f=>!fa||f.acc===fa);
   $('rows').innerHTML=shown.map((f,i)=>{
@@ -134,23 +135,64 @@ function render(){
   if(shown.length)$('st').textContent=shown.length+' file ditampilkan (maks. 100 per akun)';
 }
 function stopMedia(){
-  pid++;const v=$('pv');v.pause();v.removeAttribute('src');v.load();
+  pid++;if(ctl){ctl.abort();ctl=null}
+  const v=$('pv');v.pause();v.removeAttribute('src');v.load();
+  if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
   $('pf').src='about:blank';$('pf').style.display='none';v.style.display='block';$('pm').textContent='';
 }
-function closePlayer(){stopMedia();$('pl').style.display='none'}
+function closePlayer(){stopMedia();curF=null;$('pl').style.display='none'}
 function preview(f){
   stopMedia();$('pv').style.display='none';$('pf').style.display='block';
   $('pf').src='https://drive.google.com/file/d/'+f.id+'/preview?authuser='+encodeURIComponent(f.acc);
 }
+const mediaUrl=f=>'https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media';
 function play(i){
   const f=shown[i],a=accounts.find(x=>x.email===f.acc);if(!a)return;
-  stopMedia();$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
+  stopMedia();curF=f;curA=a;$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
+  $('pdl').style.display=(f.mimeType||'').startsWith('video/')?'inline-block':'none';
   if(!(f.mimeType||'').startsWith('video/')){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}
   const v=$('pv');
-  v.src='https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media&access_token='+encodeURIComponent(a.token);
+  v.src=mediaUrl(f)+'&access_token='+encodeURIComponent(a.token);
   $('pm').textContent='Memuat video…';
   v.play().catch(()=>{});
 }
+async function diag(f,a){
+  const my=pid,c=new AbortController();
+  try{
+    const r=await fetch(mediaUrl(f),{headers:{Authorization:'Bearer '+a.token},signal:c.signal});
+    const ct=r.headers.get('content-type')||'?';let extra='';
+    if(!r.ok){try{const j=await r.json();const e=j.error||{};extra=' ('+((e.errors&&e.errors[0]&&e.errors[0].reason)||e.message||'')+')'}catch(x){}}
+    else c.abort();
+    if(my!==pid)return;
+    $('pm').textContent='Diagnosa: HTTP '+r.status+extra+', tipe '+ct+'. '+(r.ok?'Server OK, jadi kemungkinan codec/format tidak didukung atau streaming ditolak. Coba "Putar via unduh" atau Pratinjau Drive.':'Coba tambah akun lagi atau Pratinjau Drive.');
+  }catch(e){if(my===pid)$('pm').textContent='Diagnosa gagal: '+e.message+'. Coba "Putar via unduh" atau Pratinjau Drive.'}
+}
+function vidErr(){
+  if(!$('pv').getAttribute('src')||!curF)return;
+  $('pm').textContent='Gagal memutar, memeriksa penyebab…';diag(curF,curA);
+}
+async function dl(){
+  const f=curF,a=curA;if(!f)return;
+  const size=+f.size||0,MAX=300*1024*1024;
+  if(size>MAX){$('pm').textContent='File '+fmt(size)+' terlalu besar untuk diunduh ke memori HP (maks. 300 MB). Pakai Pratinjau Drive.';return}
+  stopMedia();const my=pid;ctl=new AbortController();
+  try{
+    const r=await fetch(mediaUrl(f),{headers:{Authorization:'Bearer '+a.token},signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const total=+r.headers.get('content-length')||size,rd=r.body.getReader(),ch=[];let got=0;
+    for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;if(my!==pid)return;$('pm').textContent='Mengunduh '+fmt(got)+(total?' / '+fmt(total):'')+' …'}
+    if(my!==pid)return;
+    curUrl=URL.createObjectURL(new Blob(ch,{type:f.mimeType}));
+    const v=$('pv');v.src=curUrl;v.play().catch(()=>{});
+  }catch(e){if(my===pid)$('pm').textContent='Gagal mengunduh ('+e.message+'). Coba Pratinjau Drive.'}
+}
+function persist(){try{localStorage.setItem('accs',JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota}))))}catch(e){}}
+function reconnect(email){if(init())client.requestAccessToken({prompt:'',hint:email,login_hint:email})}
+function restore(){
+  try{const d=JSON.parse(localStorage.getItem('accs')||'[]');if(Array.isArray(d))accounts=d.filter(a=>a&&a.email&&a.token&&a.quota)}catch(e){}
+  if(accounts.length){drawAccounts();load()}
+}
+restore();
 </script>
 </body>
 </html>

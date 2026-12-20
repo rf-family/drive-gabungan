@@ -4,15 +4,38 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - ".gitignore"
+
+# Satu build pada satu waktu; push berikutnya menunggu giliran
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
 
 permissions:
   contents: write
+  pages: read
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Tunggu GitHub Pages selesai deploy
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 36); do
+            R=$(gh api "repos/${{ github.repository }}/pages/builds/latest" --jq '.status + " " + .commit' || true)
+            echo "Pages: $R"
+            if [ "$R" = "built ${{ github.sha }}" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Pages belum selesai setelah 6 menit; lanjut tetap."
 
       - uses: actions/setup-java@v4
         with:
@@ -74,7 +97,8 @@ jobs:
       - name: Terbitkan di Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="build-${{ github.run_number }}"
           cp twa/app-release-signed.apk xdrive.apk
-          gh release create "$TAG" xdrive.apk --title "xDrive build ${{ github.run_number }}" --notes "APK bertanda tangan. Unduh xdrive.apk lalu pasang."
+          gh release create "$TAG" xdrive.apk --latest --title "xDrive build ${{ github.run_number }}" --notes "APK bertanda tangan. Unduh xdrive.apk lalu pasang menimpa versi lama. Perubahan: ${COMMIT_MSG:-rilis manual}"

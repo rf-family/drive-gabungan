@@ -146,13 +146,16 @@ function preview(f){
   $('pf').src='https://drive.google.com/file/d/'+f.id+'/preview?authuser='+encodeURIComponent(f.acc);
 }
 const mediaUrl=f=>'https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media';
-function play(i){
+async function play(i){
   const f=shown[i],a=accounts.find(x=>x.email===f.acc);if(!a)return;
   stopMedia();curF=f;curA=a;$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
   $('pdl').style.display=(f.mimeType||'').startsWith('video/')?'inline-block':'none';
   if(!(f.mimeType||'').startsWith('video/')){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}
-  const v=$('pv');
-  v.src=mediaUrl(f)+'&access_token='+encodeURIComponent(a.token);
+  const v=$('pv'),sw=navigator.serviceWorker,my=pid;
+  if(!sw){$('pm').textContent='Browser tidak mendukung streaming. Pakai "Putar via unduh".';return}
+  if(!sw.controller){$('pm').textContent='Menyiapkan streaming…';try{await sw.ready}catch(e){}if(my!==pid)return}
+  if(!sw.controller){$('pm').textContent='Streaming aktif setelah halaman dimuat ulang sekali. Refresh halaman, lalu buka video lagi.';return}
+  v.src='_stream/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&m='+encodeURIComponent(f.mimeType);
   $('pm').textContent='Memuat video…';
   v.play().catch(()=>{});
 }
@@ -192,6 +195,7 @@ function restore(){
   try{const d=JSON.parse(localStorage.getItem('accs')||'[]');if(Array.isArray(d))accounts=d.filter(a=>a&&a.email&&a.token&&a.quota)}catch(e){}
   if(accounts.length){drawAccounts();load()}
 }
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 restore();
 </script>
 </body>

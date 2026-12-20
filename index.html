@@ -17,6 +17,12 @@ button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var
 .acc{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.acc:first-child{border-top:0}
 .tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14px}
 a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+
+#pl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;flex-direction:column;padding:12px;gap:8px}
+#pl .top{display:flex;gap:8px;align-items:center;color:#fff}#pt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#pv,#pf{width:100%;flex:1;min-height:0;background:#000;border:0;border-radius:10px}#pf{display:none}
+#pm{color:#ccc;font-size:13px;min-height:18px}
+.play{font-weight:600}
 </style>
 </head>
 <body>
@@ -44,6 +50,7 @@ a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;bord
       <option value="application/vnd.google-apps.document">Docs</option>
       <option value="application/vnd.google-apps.spreadsheet">Sheets</option>
       <option value="image/">Gambar</option>
+      <option value="video/">Video</option>
     </select>
     <button class="p" onclick="load()">Cari</button>
   </div>
@@ -54,6 +61,13 @@ a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;bord
   <thead><tr><th>Nama</th><th>Akun</th><th>Ukuran</th><th>Diubah</th></tr></thead>
   <tbody id="rows"></tbody>
 </table></div>
+
+<div id="pl">
+  <div class="top"><span id="pt"></span><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
+  <div id="pm"></div>
+  <video id="pv" controls playsinline onloadeddata="$('pm').textContent=''" onerror="if(this.getAttribute('src'))$('pm').textContent='Gagal memutar: format tidak didukung atau token kedaluwarsa (tambah akun lagi). Coba Pratinjau Drive.'"></video>
+  <iframe id="pf" allow="autoplay; fullscreen" allowfullscreen></iframe>
+</div>
 
 <script>
 const SCOPE='https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email';
@@ -109,10 +123,33 @@ async function load(){
   $('st').textContent=errs.length?'Gagal: '+errs.join(', '):'';
   render();
 }
+let shown=[],pid=0;
 function render(){
-  const fa=$('fa').value,list=files.filter(f=>!fa||f.acc===fa);
-  $('rows').innerHTML=list.map(f=>`<tr><td><a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener">${esc(f.name)}</a></td><td><span class="tag">${esc(f.acc)}</span></td><td>${f.mimeType.includes('folder')?'Folder':fmt(f.size)}</td><td>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Tidak ada file.</td></tr>';
-  if(list.length)$('st').textContent=list.length+' file ditampilkan (maks. 100 per akun)';
+  const fa=$('fa').value;shown=files.filter(f=>!fa||f.acc===fa);
+  $('rows').innerHTML=shown.map((f,i)=>{
+    const folder=f.mimeType.includes('folder'),vid=(f.mimeType||'').startsWith('video/');
+    const ext=`<a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener" class="mut">↗</a>`;
+    const nm=folder?`<a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener">📁 ${esc(f.name)}</a>`:`<a class="play" href="#" onclick="play(${i});return false">${vid?'▶ ':''}${esc(f.name)}</a> ${ext}`;
+    return `<tr><td>${nm}</td><td><span class="tag">${esc(f.acc)}</span></td><td>${folder?'Folder':fmt(f.size)}</td><td>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">Tidak ada file.</td></tr>';
+  if(shown.length)$('st').textContent=shown.length+' file ditampilkan (maks. 100 per akun)';
+}
+function stopMedia(){
+  pid++;const v=$('pv');v.pause();v.removeAttribute('src');v.load();
+  $('pf').src='about:blank';$('pf').style.display='none';v.style.display='block';$('pm').textContent='';
+}
+function closePlayer(){stopMedia();$('pl').style.display='none'}
+function preview(f){
+  stopMedia();$('pv').style.display='none';$('pf').style.display='block';
+  $('pf').src='https://drive.google.com/file/d/'+f.id+'/preview?authuser='+encodeURIComponent(f.acc);
+}
+function play(i){
+  const f=shown[i],a=accounts.find(x=>x.email===f.acc);if(!a)return;
+  stopMedia();$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
+  if(!(f.mimeType||'').startsWith('video/')){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}
+  const v=$('pv');
+  v.src='https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media&access_token='+encodeURIComponent(a.token);
+  $('pm').textContent='Memuat video…';
+  v.play().catch(()=>{});
 }
 </script>
 </body>

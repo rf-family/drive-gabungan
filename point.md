@@ -166,3 +166,12 @@ Tanggal: 20 Des 2026
 - Catatan: assetlinks hanya dipakai Android bila terlayani di https://rf-family.github.io/.well-known/assetlinks.json (repo `rf-family.github.io`). Di repo proyek ini ia terlayani di /drive-gabungan/..., jadi tidak dipakai untuk verifikasi TWA.
 - Workflow Jekyll kemungkinan tidak perlu (situs statis murni); kandidat PR: hapus atau ganti.
 - Opsi agar Claude bisa membuat PR sendiri: beri akses tulis (misal fine-grained token terbatas ke repo ini) di lingkungan yang mengizinkan, atau pakai Claude Code/GitHub app. Jangan tempel token di chat biasa.
+
+## Update: pilihan tampilan & pengurutan (20 Des 2026)
+- Permintaan: beberapa pilihan tampilan file (kisi/daftar/dll) tanpa menampilkan isi file, plus urutan nama/waktu/ukuran dll yang bisa dibalik.
+- Tampilan (4 tombol di atas daftar): Daftar (☰), Ringkas (≡), Kisi (▦), Detail (▤, header kolom bisa diketuk untuk mengurutkan). Semua hanya memakai ikon emoji, tanpa gambar kecil/pratinjau isi file.
+- Urutan: Diubah, Dibuat, Nama, Ukuran, Tipe, Akun. Tombol arah membalik: Terbaru/Terlama, Terbesar/Terkecil, A→Z/Z→A. Opsi "Folder dulu".
+- Pengurutan Diubah/Dibuat/Nama/Ukuran dilakukan di server Drive (orderBy), jadi benar-benar urut di semua halaman. Tipe dan Akun diurutkan hanya di antara file yang sudah dimuat.
+- Pilihan tampilan/urutan diingat di browser (localStorage `dg_pref`).
+- Diuji dengan simulasi (jsdom): semua kombinasi urutan, 4 tampilan, escape nama file. Belum diuji di HP.
+- PR: branch `tampilan-dan-urutan`.

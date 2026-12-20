@@ -1,0 +1,160 @@
+# Catatan Diskusi (point.md)
+
+Tanggal: 20 Des 2026
+
+## Permintaan
+- Membuat aplikasi yang menggabungkan beberapa Google Drive dari akun berbeda.
+
+## Hasil sejauh ini
+- File `drive-gabungan.html`: aplikasi satu file (HTML + JS), tanpa server.
+- Fitur: tambah banyak akun Google, daftar file gabungan, cari nama, filter akun/tipe, kuota penyimpanan per akun + total.
+- Akses hanya baca (scope drive.readonly); file tidak dipindah atau diubah.
+
+## Cara pakai
+1. Google Cloud Console: buat project, aktifkan Google Drive API.
+2. Buat OAuth Client ID tipe Web application.
+3. Authorized JavaScript origins: isi `http://localhost:8000` (atau domain sendiri).
+4. Jalankan: `python3 -m http.server 8000` di folder file, buka `http://localhost:8000/drive-gabungan.html`.
+5. Tempel Client ID, klik "Tambah akun" untuk tiap akun.
+6. Jika consent screen mode Testing, tambahkan semua email akun sebagai Test users.
+
+## Keterbatasan
+- Tidak bisa jalan di pratinjau Claude (script Google diblokir); harus dihosting sendiri.
+- Token berlaku ~1 jam; setelah itu tambah akun lagi.
+- Maks. 100 file per akun per pencarian.
+
+## Ide lanjutan
+- Salin/pindahkan file antar akun (butuh scope drive penuh).
+- Deteksi file duplikat antar akun.
+- Pagination dan penjelajahan folder.
+
+## Cara menjalankan server lokal (`python3 -m http.server 8000`)
+1. Pastikan Python 3 terpasang. Cek di terminal/CMD: `python3 --version` (di Windows coba `python --version`).
+2. Taruh `drive-gabungan.html` di satu folder, misalnya `Downloads`.
+3. Buka terminal di folder itu:
+   - Windows: buka folder, klik kolom alamat, ketik `cmd`, Enter.
+   - Mac/Linux: `cd ~/Downloads`
+4. Jalankan `python3 -m http.server 8000` (Windows: `python -m http.server 8000`).
+5. Buka browser ke `http://localhost:8000/drive-gabungan.html`.
+6. Hentikan server dengan Ctrl+C.
+- Server harus tetap berjalan selama aplikasi dipakai.
+- Hanya bisa di komputer; tidak cocok di HP.
+- Alternatif tanpa Python: hosting statis gratis (GitHub Pages, Netlify), lalu daftarkan domainnya di Authorized JavaScript origins.
+
+## Update: pengguna memakai HP (tanpa komputer)
+- Opsi A (disarankan, Android/iPhone): hosting gratis GitHub Pages.
+  1. Buat akun di github.com, lalu buat repo publik baru (misal `drive-gabungan`).
+  2. Add file > Upload files > pilih `drive-gabungan.html`, ganti namanya jadi `index.html`, lalu Commit.
+  3. Settings > Pages > Source: Deploy from a branch > `main` / root > Save.
+  4. Tunggu 1-2 menit; alamat: `https://USERNAME.github.io/drive-gabungan/`.
+  5. Di Google Cloud Console (buka mode "Desktop site"), isi Authorized JavaScript origins dengan `https://USERNAME.github.io` (tanpa path dan tanpa garis miring di akhir).
+  6. Buka alamat tadi di browser HP, tempel Client ID, tambah akun.
+- Opsi B (Android saja): Termux, lalu `pkg install python`, `python -m http.server 8000`, origin `http://localhost:8000`.
+- Catatan: repo publik tidak berisi data pribadi; Client ID tidak rahasia, tapi jangan unggah Client Secret.
+
+## Troubleshooting GitHub Pages (situs belum muncul)
+- Pengaturan Pages sudah benar (main, /root, repo `rf-family/drive-gabungan`); alamat situs: `https://rf-family.github.io/drive-gabungan/`.
+- Banner "Your site is live at ..." muncul setelah deploy selesai (bisa 1-10 menit). Cek status di tab Actions (pages build and deployment): kuning = proses, hijau = selesai, merah = gagal.
+- Jika muncul 404: pastikan file bernama persis `index.html` (huruf kecil) di root repo, bukan di dalam folder.
+- Pastikan alamat diakhiri `/drive-gabungan/` (bukan hanya `rf-family.github.io`).
+- Origin untuk Google OAuth: `https://rf-family.github.io` (tanpa path).
+
+## Error 403 access_denied (akun belum jadi Test user)
+- Situs GitHub Pages sudah aktif dan login Google sudah terbuka; error muncul karena consent screen masih mode Testing dan akun belum didaftarkan.
+- Solusi: Google Cloud Console > Google Auth Platform (atau APIs & Services > OAuth consent screen) > Audience > Test users > Add users > masukkan email setiap akun Drive yang mau digabung > Save.
+- Ulangi untuk semua akun (maks. 100 test user).
+- Setelah itu coba "Tambah akun" lagi. Jika muncul peringatan "Google hasn't verified this app": Advanced > Go to ... (unsafe) > centang izin lihat file Drive > Continue. Aman karena aplikasinya buatan sendiri.
+- Tidak perlu mengajukan verifikasi Google selama hanya dipakai pribadi.
+
+## Error "Gagal membaca akun: 403" (login berhasil, baca Drive gagal)
+- Login Google sudah lolos; 403 datang dari Drive API saat membaca info akun.
+- Penyebab 1 (paling umum): Google Drive API belum diaktifkan di project. Solusi: Cloud Console > APIs & Services > Library > cari "Google Drive API" > Enable. Pastikan project yang dipilih sama dengan project Client ID. Tunggu 1-2 menit.
+- Penyebab 2: izin Drive tidak dicentang di layar persetujuan. Solusi: tambah akun lagi, centang semua izin (lihat file Drive), lalu Continue.
+- Penyebab 3: scope Drive belum terdaftar di consent screen (Data Access) - tidak wajib, tapi bisa ditambahkan: drive.readonly.
+- Setelah diperbaiki: refresh halaman, tekan "Tambah akun" lagi.
+
+## Data access (scope) di Google Auth Platform
+- Hasil cek layar Data access: scope Drive belum terdaftar. Yang ada hanya scope lain (cloud-platform, BigQuery, Dataplex, Cloud Storage) yang tidak dipakai aplikasi ini.
+- Menambah scope: Data access > Add or remove scopes > kotak "Manually add scopes" > tempel `https://www.googleapis.com/auth/drive.readonly` > Add to table > Update > Save.
+- Opsional: tambahkan juga `https://www.googleapis.com/auth/userinfo.email`.
+- drive.readonly termasuk "restricted scope"; untuk pemakaian pribadi mode Testing tidak perlu verifikasi.
+- Tetap pastikan Google Drive API berstatus Enabled (APIs & Services > Enabled APIs & services).
+- Scope lain yang tidak terpakai boleh dihapus (ikon tong sampah), tapi tidak wajib.
+
+## Status terakhir (20 Des 2026, ~08:54)
+- Scope terdaftar di Data access: userinfo.email dan drive.readonly (sudah benar).
+- Error 403 "Gagal membaca akun" masih muncul; screenshot error diambil sebelum scope disimpan, jadi perlu dites ulang.
+- Langkah berikut: aktifkan Google Drive API lewat https://console.cloud.google.com/apis/library/drive.googleapis.com (pastikan project `drive-gabungan` terpilih) > Enable.
+- Lalu refresh aplikasi, "Tambah akun", centang semua izin Drive.
+- Jika masih 403: ubah aplikasi agar menampilkan pesan error lengkap dari Google.
+
+## Update: pemutar video (index.html)
+- Status: aplikasi sudah berhasil terhubung ke akun Drive (error 403 teratasi).
+- Fitur baru: file video diberi tanda ▶; klik untuk memutar di dalam aplikasi (layar penuh bisa lewat kontrol video).
+- Cara kerja: video diunduh dulu ke memori dengan token akun terkait, lalu diputar. Batas 200 MB agar HP tidak kehabisan memori.
+- File lebih besar, atau tombol "Pratinjau Drive": memakai pemutar bawaan Drive (butuh akun itu login di browser; parameter authuser dipakai untuk memilih akun).
+- Filter tipe baru: "Video".
+- Keterbatasan: format seperti MKV/AVI mungkin tidak didukung browser HP; gunakan Pratinjau Drive. Token 1 jam, jika gagal 401 tambah akun lagi.
+- Cara pasang: di repo GitHub, buka `index.html` > ikon pensil/Upload files > ganti dengan `index.html` baru > Commit; tunggu deploy 1-2 menit lalu refresh (jika masih tampilan lama, hard refresh).
+- Ide lanjutan: streaming sungguhan dengan Service Worker (tanpa unduh penuh), antrean putar, putar audio.
+
+## Update: video streaming langsung + pratinjau dalam aplikasi
+- Pertanyaan: kenapa video diunduh? Jawaban: versi sebelumnya memakai fetch + header Authorization karena tag video tidak bisa mengirim header. Ada cara lebih baik: token dikirim lewat parameter `access_token` di URL, sehingga video bisa streaming langsung (seek, tanpa unduh penuh, tanpa batas 200 MB).
+- Pertanyaan: kenapa klik file membuka aplikasi Google Drive? Jawaban: tautan drive.google.com di Android ditangkap aplikasi Drive (app link).
+- Perbaikan di index.html: klik nama file sekarang membuka pemutar/pratinjau di dalam aplikasi. Video: streaming langsung. File lain: pratinjau Drive (iframe, tidak membuka aplikasi). Ikon ↗ tetap membuka Drive; folder tetap membuka Drive.
+- Alternatif Android: Pengaturan > Aplikasi > Drive > Buka tautan yang didukung > matikan, agar tautan Drive terbuka di browser.
+- Catatan: token ada di URL video selama 1 jam (hanya di browser sendiri); jika gagal, tambah akun lagi.
+- Pratinjau Drive (iframe) butuh akun pemilik file login di browser yang sama.
+
+## Update: video gagal diputar (streaming via access_token)
+- Gejala: pemutar terbuka, tapi muncul "Gagal memutar: format tidak didukung atau token kedaluwarsa" dan layar video kosong (file Screenrecorder .mp4).
+- Penyebab belum pasti: error video di browser itu generik (bisa karena Drive menolak parameter access_token, codec, atau token).
+- Perbaikan di index.html: saat video gagal, aplikasi otomatis menjalankan diagnosa dan menampilkan kode HTTP dan alasan dari Google.
+- Tombol baru "Putar via unduh": memutar dengan cara lama (unduh ke memori dengan header Authorization), maksimal 300 MB.
+- Tombol "Pratinjau Drive" tetap ada sebagai cadangan.
+- Jika streaming memang ditolak: solusi permanen memakai Service Worker (file sw.js tambahan) yang menambahkan header Authorization dan meneruskan permintaan Range, sehingga bisa streaming file besar.
+
+## Update: akun tidak perlu login ulang setelah refresh
+- Pertanyaan: kenapa refresh minta masuk akun Google lagi? Jawaban: aplikasi ini murni di browser (tanpa server), token akses Google hanya disimpan di memori halaman dan hilang saat refresh. Token juga hanya berlaku sekitar 1 jam dan tidak ada refresh token tanpa server.
+- Perbaikan di index.html: daftar akun, token, dan waktu kedaluwarsa disimpan di localStorage browser. Setelah refresh, akun yang tokennya masih berlaku langsung muncul dan file dimuat otomatis.
+- Setelah token habis (~1 jam), akun tampil "(perlu sambung ulang)" dengan tombol "Sambung ulang" (1 ketukan, memakai login_hint sehingga tidak perlu memilih akun lagi; popup Google bisa muncul sebentar).
+- Tombol "Lepas" menghapus akun dan tokennya dari browser.
+- Catatan keamanan: token (read-only Drive) tersimpan di browser HP ini selama maks. 1 jam; jangan dipakai di perangkat bersama.
+- Pilihan lain untuk login permanen: backend kecil (Cloudflare Worker/Vercel) untuk menyimpan refresh token.
+
+## Update: hasil diagnosa video + streaming via Service Worker
+- Hasil diagnosa: HTTP 200, tipe video/mp4 saat memakai header Authorization. Berarti file, akun, dan izin sudah benar; yang gagal adalah streaming lewat parameter access_token di URL (kemungkinan ditolak Drive), bukan token atau file.
+- Solusi: Service Worker (`sw.js`) yang menerima permintaan video ke `_stream/ID`, menambahkan header Authorization, meneruskan permintaan Range ke Drive API, lalu mengembalikan potongan video (maks. 16 MB per permintaan). Hasilnya streaming asli: langsung putar, bisa digeser, tanpa batas ukuran.
+- File yang harus ada di root repo GitHub: `index.html` dan `sw.js` (keduanya diunggah).
+- Pemakaian pertama: setelah mengunggah, buka halaman, refresh sekali agar Service Worker aktif (halaman "dikontrol" SW), baru buka video.
+- Cadangan: "Putar via unduh" (maks. 300 MB) dan "Pratinjau Drive".
+- Catatan: token dikirim di URL internal ke domain sendiri (github.io), lalu diteruskan SW ke Google lewat header.
+
+## Update: tampilan modern, sandi, dan paket TWA/PWA (20 Des 2026)
+### Yang berubah di index.html (ditulis ulang)
+- Tampilan modern: tema gelap/terang otomatis, kartu ringkasan total penyimpanan, kartu akun (ketuk untuk memfilter per akun), chip filter (Semua/Video/Gambar/PDF/Dokumen/Folder), daftar file dengan ikon, tombol "Muat lebih banyak" (50 file per halaman per akun).
+- Layar kunci: saat pertama kali membuat sandi aplikasi (min. 4 karakter), opsional sandi file yang berbeda. Berikutnya diminta sandi setiap membuka aplikasi.
+- Sandi aplikasi juga mengenkripsi data akun/token di penyimpanan browser (AES-GCM, kunci dari PBKDF2 250.000 iterasi). Tanpa sandi, token tidak terbaca.
+- Sandi file: diminta sebelum memutar/membuka file apa pun (termasuk tombol ↗ dan folder); berlaku 5 menit lalu diminta lagi.
+- Kunci otomatis setelah 1 menit di latar belakang; tombol 🔒 untuk mengunci manual. Saat terkunci, daftar akun dan file dihapus dari memori halaman.
+- Salah sandi: jeda makin lama (maks. 6 detik) per percobaan.
+- "Lupa sandi" = hapus semua data (akun harus disambungkan lagi). Sandi tidak bisa dipulihkan.
+- Uji logika otomatis (simulasi di Node): buat sandi, validasi, enkripsi data, kunci/buka, sandi salah, sandi file terpisah, escape nama file: semuanya lulus.
+### Keterbatasan sandi (jujur)
+- Sandi bekerja di sisi browser: melindungi dari orang yang membuka aplikasi/HP Anda, bukan dari orang yang ahli dan punya akses penuh ke perangkat yang sudah terbuka.
+- Akses ke Drive sendiri tetap dilindungi Google. Pratinjau Drive (iframe) dan tombol ↗ membuka Drive yang tidak memakai sandi aplikasi bila langsung dibuka dari luar.
+### Berkas yang harus diunggah ke repo drive-gabungan (halaman utama repo)
+- index.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png, icon-maskable-512.png
+### Membuat TWA (APK) dengan PWABuilder (bisa dari HP)
+1. Pastikan semua berkas di atas sudah live di https://rf-family.github.io/drive-gabungan/ (refresh sekali agar Service Worker aktif).
+2. Buka pwabuilder.com, tempel URL di atas, tekan Start, lalu Package for stores > Android.
+3. Package ID: io.github.rffamily.drivegabungan. Nama: Drive Gabungan. Signing key: Create new. Generate lalu unduh ZIP.
+4. ZIP berisi APK bertanda tangan, berkas keystore beserta sandinya (SIMPAN BAIK-BAIK, dibutuhkan untuk update), dan assetlinks.json.
+5. Pasang APK (izinkan "pasang aplikasi dari sumber ini").
+6. Agar bilah alamat Chrome hilang (full TWA): buat repo publik baru bernama persis `rf-family.github.io`, aktifkan Pages (main, root), buat berkas `.nojekyll` (kosong), dan `.well-known/assetlinks.json` berisi isi dari ZIP (template ada di folder twa-root-repo; ganti sidik jari SHA-256). Cek https://rf-family.github.io/.well-known/assetlinks.json terbuka, lalu pasang ulang/buka ulang aplikasi.
+- Tanpa langkah 6 aplikasi tetap jalan, hanya tampil dengan bilah alamat.
+- Alternatif tanpa APK: Chrome > menu ⋮ > Instal aplikasi / Tambahkan ke layar utama.
+### Risiko yang belum terbukti
+- APK tidak bisa dibuat di sini (tidak ada Android SDK/jaringan); belum diuji di HP.
+- Login Google memakai jendela popup; di dalam TWA ini belum teruji. Jika gagal, pakai versi PWA dari Chrome (kode sama) dan laporkan pesannya.
+- Streaming video lewat Service Worker belum terkonfirmasi berhasil di HP.

@@ -2,90 +2,257 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="color-scheme" content="dark light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Drive Gabungan</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-:root{--bg:#fafaf8;--fg:#1c1c1a;--mut:#6b6b66;--card:#fff;--line:#e4e4de;--acc:#2f6fed}
-@media(prefers-color-scheme:dark){:root{--bg:#161615;--fg:#eeeeea;--mut:#9a9a94;--card:#1f1f1d;--line:#333330;--acc:#6b9bff}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:16px;max-width:960px;margin:auto}
-h1{font-size:20px;margin:0 0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-input,select,button{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
-button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:180px}
-.mut{color:var(--mut);font-size:13px}.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}.bar>i{display:block;height:100%;background:var(--acc)}
-.acc{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.acc:first-child{border-top:0}
-.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14px}
-a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
-
-#pl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;flex-direction:column;padding:12px;gap:8px}
-#pl .top{flex-wrap:wrap;display:flex;gap:8px;align-items:center;color:#fff}#pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-#pv,#pf{width:100%;flex:1;min-height:0;background:#000;border:0;border-radius:10px}#pf{display:none}
-#pm{color:#ccc;font-size:13px;min-height:18px}
-.play{font-weight:600}
+:root{--bg:#0b0d12;--s:#14171f;--s2:#1b1f2a;--line:rgba(255,255,255,.09);--fg:#eef0f6;--mut:#8b91a3;--a1:#6d7cff;--a2:#35c7ff;--err:#ff6b7a}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5fa;--s:#fff;--s2:#eef1f8;--line:rgba(10,20,50,.10);--fg:#141824;--mut:#6a7186}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input{font:inherit;color:inherit}
+input{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--s2);outline:none}
+input:focus{border-color:var(--a1)}
+.mut{color:var(--mut);font-size:13px}.err{color:var(--err);font-size:13px;min-height:18px}
+.btn{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--s2);font-weight:600;cursor:pointer}
+.btn.p,.chip.p{background:linear-gradient(135deg,var(--a1),var(--a2));border:0;color:#fff}
+.chip{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--s);white-space:nowrap;cursor:pointer;font-size:14px}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--s);cursor:pointer;font-size:17px}
+.ib.sm{width:34px;height:34px;font-size:15px;flex:none}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;padding:10px;cursor:pointer;font-size:13px}
+/* lock */
+#lock{position:fixed;inset:0;z-index:100;background:radial-gradient(900px 500px at 50% -10%,rgba(109,124,255,.28),transparent),var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.lockbox{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.logo{width:76px;height:76px;margin:0 auto 4px;border-radius:24px;background:linear-gradient(135deg,var(--a1),var(--a2));display:flex;align-items:center;justify-content:center;font-size:36px;box-shadow:0 12px 40px rgba(77,124,255,.4)}
+.lockbox h1{margin:0;font-size:24px}.lockbox p{margin:0 0 6px}
+.chk{display:flex;gap:10px;align-items:center;text-align:left;font-size:14px;color:var(--mut)}.chk input{width:auto}
+/* app */
+#app{max-width:760px;margin:auto;padding:0 16px 40px}
+.top{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:14px 0;background:linear-gradient(var(--bg) 75%,transparent)}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+.brand i{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a2));display:inline-block}
+.top .r{display:flex;gap:8px}
+.card{background:var(--s);border:1px solid var(--line);border-radius:20px;padding:18px}
+.hero{background:linear-gradient(135deg,rgba(109,124,255,.22),rgba(53,199,255,.10)),var(--s)}
+.big{font-size:34px;font-weight:800;letter-spacing:-1px;margin:2px 0 8px}
+.bar2{height:7px;background:var(--line);border-radius:4px;overflow:hidden}.bar2 i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--a1),var(--a2));border-radius:4px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px}.sec b{font-size:16px}
+.hs{display:flex;gap:10px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:none}.hs::-webkit-scrollbar{display:none}
+.ac{flex:none;width:236px;display:flex;gap:10px;align-items:center;background:var(--s);border:1px solid var(--line);border-radius:16px;padding:12px;cursor:pointer}
+.ac.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+.av{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.ai{flex:1;min-width:0}.ai b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.ai .bar2{margin-top:6px;height:5px}
+.aa{display:flex;flex-direction:column;gap:6px}.aa .chip{padding:4px 10px;font-size:12px}
+.search{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin:14px 0 12px}
+.search input{border:0;background:none;padding:14px 0}
+.fi{display:flex;gap:12px;align-items:center;background:var(--s);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-bottom:8px;cursor:pointer}
+.fi:active{background:var(--s2)}
+.fic{width:44px;height:44px;border-radius:13px;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.fb{flex:1;min-width:0}.fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14.5px}
+.fm{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12.5px;overflow:hidden;white-space:nowrap}.fm span.d{width:8px;height:8px;border-radius:50%;flex:none}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+/* sheets */
+#bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:55}
+.sheet{position:fixed;left:0;right:0;bottom:0;transform:translateY(105%);transition:transform .25s;background:var(--s);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));z-index:60;max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px;max-width:760px;margin:auto}
+.sheet.open{transform:none}.sheet h3{margin:0 0 2px}
+/* player */
+#pl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:70;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));gap:8px;color:#fff}
+#pl .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#pl button{padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:13px}
+#pm{color:#bbb;font-size:13px;min-height:18px}
+#pv,#pf{width:100%;flex:1;min-height:0;background:#000;border:0;border-radius:14px}#pf{display:none}
 </style>
 </head>
 <body>
-<h1>Drive Gabungan</h1>
 
-<div class="card">
-  <div class="mut" style="margin-bottom:6px">Google OAuth Client ID (Web application)</div>
-  <div class="row"><input id="cid" placeholder="xxxx.apps.googleusercontent.com"><button onclick="saveCid()">Simpan</button></div>
-</div>
-
-<div class="card">
-  <div class="row" style="justify-content:space-between"><b>Akun terhubung</b><button class="p" onclick="addAccount()">+ Tambah akun</button></div>
-  <div id="accs" class="mut" style="margin-top:8px">Belum ada akun.</div>
-  <div id="total" class="mut" style="margin-top:8px"></div>
-</div>
-
-<div class="card">
-  <div class="row">
-    <input id="q" placeholder="Cari nama file di semua akun…" onkeydown="if(event.key==='Enter')load()">
-    <select id="fa" onchange="render()"><option value="">Semua akun</option></select>
-    <select id="ft" onchange="load()">
-      <option value="">Semua tipe</option>
-      <option value="application/vnd.google-apps.folder">Folder</option>
-      <option value="application/pdf">PDF</option>
-      <option value="application/vnd.google-apps.document">Docs</option>
-      <option value="application/vnd.google-apps.spreadsheet">Sheets</option>
-      <option value="image/">Gambar</option>
-      <option value="video/">Video</option>
-    </select>
-    <button class="p" onclick="load()">Cari</button>
+<div id="lock">
+  <div class="lockbox">
+    <div class="logo">☁️</div>
+    <h1 id="lt">Drive Gabungan</h1>
+    <p id="ls" class="mut"></p>
+    <div id="setupFields" style="display:none;flex-direction:column;gap:10px">
+      <input id="pw1" type="password" placeholder="Buat sandi aplikasi" autocomplete="off">
+      <input id="pw2" type="password" placeholder="Ulangi sandi aplikasi" autocomplete="off">
+      <label class="chk"><input id="sep" type="checkbox" onchange="$('pf1').style.display=this.checked?'block':'none'"> Pakai sandi berbeda untuk membuka file</label>
+      <input id="pf1" type="password" placeholder="Sandi file" autocomplete="off" style="display:none">
+    </div>
+    <div id="unlockFields" style="display:none"><input id="pwu" type="password" placeholder="Sandi" autocomplete="off" onkeydown="if(event.key==='Enter')submitLock()"></div>
+    <button id="lb" class="btn p" onclick="submitLock()">Lanjut</button>
+    <div id="le" class="err"></div>
+    <button id="lreset" class="link" onclick="resetAll()" style="display:none">Lupa sandi? Hapus semua data</button>
   </div>
-  <div id="st" class="mut" style="margin-top:8px"></div>
 </div>
 
-<div class="card tbl"><table>
-  <thead><tr><th>Nama</th><th>Akun</th><th>Ukuran</th><th>Diubah</th></tr></thead>
-  <tbody id="rows"></tbody>
-</table></div>
+<div id="app" style="display:none">
+  <div class="top">
+    <div class="brand"><i></i>Drive Gabungan</div>
+    <div class="r"><button class="ib" onclick="sheet('set')" aria-label="Pengaturan">⚙️</button><button class="ib" onclick="lock()" aria-label="Kunci">🔒</button></div>
+  </div>
+  <div class="card hero">
+    <div class="mut">Total penyimpanan terpakai</div>
+    <div id="tot" class="big">—</div>
+    <div class="bar2"><i id="totbar"></i></div>
+    <div id="totsub" class="mut" style="margin-top:8px"></div>
+  </div>
+  <div class="sec"><b>Akun</b><button class="chip p" onclick="addAccount()">+ Tambah akun</button></div>
+  <div id="accs" class="hs"></div>
+  <div class="search"><span>🔍</span><input id="q" placeholder="Cari file di semua akun…" oninput="deb()" autocomplete="off"></div>
+  <div id="chips" class="hs"></div>
+  <div class="mut" id="st" style="margin:2px 2px 8px"></div>
+  <div id="list"></div>
+  <button id="more" class="btn" onclick="more()" style="display:none;margin-top:6px">Muat lebih banyak</button>
+</div>
+
+<div id="bd" onclick="closeSheets()"></div>
+
+<div class="sheet" id="set">
+  <h3>Pengaturan</h3>
+  <div class="mut">Google OAuth Client ID (Web application)</div>
+  <input id="cid" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+  <button class="btn p" onclick="saveCid()">Simpan</button>
+  <div id="cmsg" class="err"></div>
+  <div class="mut">Aplikasi terkunci otomatis setelah 1 menit di latar belakang. Sandi file diminta lagi setiap 5 menit.</div>
+  <button class="btn" onclick="resetAll()" style="color:var(--err)">Hapus semua data & atur ulang sandi</button>
+</div>
+
+<div class="sheet" id="fps">
+  <h3>🔐 Sandi file</h3>
+  <div class="mut">Masukkan sandi untuk membuka file.</div>
+  <input id="fpi" type="password" placeholder="Sandi file" autocomplete="off" onkeydown="if(event.key==='Enter')fpSubmit()">
+  <div id="fpe" class="err"></div>
+  <button class="btn p" onclick="fpSubmit()">Buka</button>
+</div>
 
 <div id="pl">
-  <div class="top"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
+  <div class="t"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
   <div id="pm"></div>
   <video id="pv" controls playsinline onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
   <iframe id="pf" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </div>
 
 <script>
-const SCOPE='https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email';
-let accounts=[],files=[],client=null,pending=null;
+'use strict';
 const $=id=>document.getElementById(id);
-const fmt=b=>{b=+b;if(!b)return'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-try{$('cid').value=localStorage.getItem('cid')||''}catch(e){}
-function saveCid(){try{localStorage.setItem('cid',$('cid').value.trim())}catch(e){}client=null;alert('Tersimpan.')}
+const SCOPE='https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email';
+const LOCK_MS=60000,FILE_MS=300000;
+const COLORS=['#6d7cff','#35c7ff','#ff7ab6','#ffb84d','#4ade80','#c084fc'];
+const CH=[['','Semua'],['video/','Video'],['image/','Gambar'],['application/pdf','PDF'],['application/vnd.google-apps.document','Dokumen'],['application/vnd.google-apps.folder','Folder']];
+let accounts=[],files=[],shown=[],client=null,key=null,fileOk=0,hiddenAt=0,flt='',accSel='',nextTok={},pid=0,ctl=null,curUrl=null,curF=null,curA=null,fpCb=null,dt=null;
+
+/* ---------- util ---------- */
+const fmt=(b,z)=>{b=+b;if(!b)return z||'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const short=e=>String(e).split('@')[0];
+const col=e=>{const i=accounts.findIndex(a=>a.email===e);return COLORS[(i<0?0:i)%COLORS.length]};
+const valid=()=>accounts.filter(a=>a.exp>Date.now());
+function ico(m){m=m||'';if(m.includes('folder'))return'📁';if(m.startsWith('video/'))return'🎬';if(m.startsWith('image/'))return'🖼️';if(m.startsWith('audio/'))return'🎵';if(m==='application/pdf')return'📕';if(m.includes('spreadsheet')||m.includes('excel'))return'📊';if(m.includes('presentation')||m.includes('powerpoint'))return'📽️';if(m.includes('zip')||m.includes('compressed'))return'🗜️';if(m.includes('document')||m.startsWith('text/')||m.includes('word'))return'📝';return'📄'}
+
+/* ---------- kripto ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{u=new Uint8Array(u);let s='';for(const c of u)s+=String.fromCharCode(c);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function kdf(pw,salt){const m=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(k,text){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(text));return b64(iv)+'.'+b64(ct)}
+async function unseal(k,str){const p=str.split('.');return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(p[0])},k,unb64(p[1])))}
+async function tryKey(pw,name){try{const v=JSON.parse(localStorage.getItem(name));const k=await kdf(pw,unb64(v.s));return (await unseal(k,v.c))==='ok'?k:null}catch(e){return null}}
+async function mkVault(pw,name){const salt=crypto.getRandomValues(new Uint8Array(16));const k=await kdf(pw,salt);localStorage.setItem(name,JSON.stringify({s:b64(salt),c:await seal(k,'ok')}));return k}
+
+/* ---------- layar kunci ---------- */
+function lerr(t){$('le').textContent=t}
+function showLock(){
+  const has=!!localStorage.getItem('dg_vault');
+  $('lock').style.display='flex';$('app').style.display='none';
+  $('setupFields').style.display=has?'none':'flex';$('unlockFields').style.display=has?'block':'none';
+  $('lt').textContent=has?'Aplikasi terkunci':'Buat sandi';
+  $('ls').textContent=has?'Masukkan sandi untuk melanjutkan.':'Sandi melindungi aplikasi dan data akun Anda. Sandi tidak bisa dipulihkan.';
+  $('lb').textContent=has?'Buka':'Simpan & mulai';$('lreset').style.display=has?'block':'none';
+  ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');lerr('');
+}
+async function submitLock(){
+  const has=!!localStorage.getItem('dg_vault');lerr('');
+  try{
+    $('lb').disabled=true;
+    if(!has){
+      const a=$('pw1').value,b=$('pw2').value,sep=$('sep').checked,f=sep?$('pf1').value:a;
+      if(a.length<4)return lerr('Sandi minimal 4 karakter.');
+      if(a!==b)return lerr('Ulangi sandi tidak sama.');
+      if(sep&&f.length<4)return lerr('Sandi file minimal 4 karakter.');
+      key=await mkVault(a,'dg_vault');await mkVault(f,'dg_fvault');
+      ['accs','dg_data','dg_fail'].forEach(k=>localStorage.removeItem(k));
+    }else{
+      const n=+localStorage.getItem('dg_fail')||0;if(n>0)await sleep(Math.min(n,6)*1000);
+      const k=await tryKey($('pwu').value,'dg_vault');
+      if(!k){localStorage.setItem('dg_fail',n+1);$('pwu').value='';return lerr('Sandi salah.')}
+      localStorage.removeItem('dg_fail');key=k;
+    }
+    await enterApp();
+  }catch(e){lerr('Gagal: '+e.message)}finally{$('lb').disabled=false}
+}
+async function enterApp(){
+  $('lock').style.display='none';$('app').style.display='block';
+  ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');
+  await restore();drawAccounts();drawChips();render();
+  if(valid().length)load();
+}
+function lock(){
+  key=null;fileOk=0;accounts=[];files=[];shown=[];nextTok={};fpCb=null;
+  closePlayer();closeSheets();$('list').innerHTML='';drawAccounts();showLock();
+}
+function resetAll(){
+  if(!confirm('Hapus semua data aplikasi (akun tersambung dan sandi)? Anda perlu membuat sandi baru dan menyambungkan akun lagi.'))return;
+  ['dg_vault','dg_fvault','dg_data','dg_fail','accs'].forEach(k=>localStorage.removeItem(k));
+  key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)hiddenAt=Date.now();
+  else if(key&&hiddenAt&&Date.now()-hiddenAt>LOCK_MS)lock();
+});
+
+/* ---------- sandi file ---------- */
+function needFile(cb){
+  if(Date.now()<fileOk){cb();return}
+  fpCb=cb;$('fpe').textContent='';$('fpi').value='';sheet('fps');setTimeout(()=>$('fpi').focus(),120);
+}
+async function fpSubmit(){
+  const k=await tryKey($('fpi').value,'dg_fvault');
+  if(!k){await sleep(1000);$('fpe').textContent='Sandi file salah.';$('fpi').value='';return}
+  fileOk=Date.now()+FILE_MS;closeSheets();const cb=fpCb;fpCb=null;if(cb)cb();
+}
+function openF(i){const f=shown[i];if(!f)return;needFile(()=>f.mimeType.includes('folder')?extGo(f):play(i))}
+function ext(i){const f=shown[i];if(f)needFile(()=>extGo(f))}
+function extGo(f){window.open(f.webViewLink||'https://drive.google.com','_blank','noopener')}
+
+/* ---------- sheet ---------- */
+function sheet(id){$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
+function closeSheets(){$('bd').style.display='none';document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'))}
+function saveCid(){try{localStorage.setItem('cid',$('cid').value.trim())}catch(e){}client=null;$('cmsg').textContent='';closeSheets()}
+
+/* ---------- akun ---------- */
+async function persist(){
+  if(!key)return;
+  try{localStorage.setItem('dg_data',await seal(key,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota})))))}catch(e){}
+}
+async function restore(){
+  try{const d=localStorage.getItem('dg_data');if(d){const arr=JSON.parse(await unseal(key,d));accounts=arr.filter(a=>a&&a.email&&a.token&&a.quota)}}catch(e){}
+}
 function init(){
   const id=$('cid').value.trim();
-  if(!id){alert('Isi Client ID dulu.');return false}
-  if(!window.google){alert('Library Google belum termuat. Coba lagi.');return false}
+  if(!id){$('cmsg').textContent='Isi Client ID dulu.';sheet('set');return false}
+  if(!window.google||!google.accounts){alert('Library Google belum termuat. Coba lagi sebentar.');return false}
   if(!client)client=google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPE,prompt:'select_account',
     callback:async r=>{if(r.error){alert('Gagal: '+r.error);return}await onToken(r)}});
   return true;
 }
 function addAccount(){if(init())client.requestAccessToken({prompt:'select_account'})}
+function reconnect(i){const a=accounts[i];if(a&&init())client.requestAccessToken({prompt:'',hint:a.email,login_hint:a.email})}
 async function api(url,tok){const r=await fetch(url,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status);return r.json()}
 async function onToken(r){
   try{
@@ -94,46 +261,72 @@ async function onToken(r){
     const a={email,token:r.access_token,quota:about.storageQuota,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
     const i=accounts.findIndex(x=>x.email===email);
     if(i>=0)accounts[i]=a;else accounts.push(a);
-    persist();drawAccounts();load();
+    await persist();drawAccounts();load();
   }catch(e){alert('Gagal membaca akun: '+e.message)}
 }
-function drawAccounts(){
-  $('accs').innerHTML=accounts.map(a=>{
-    const l=+a.quota.limit||0,u=+a.quota.usage||0;
-    return `<div class="acc"><div style="flex:1"><b>${esc(a.email)}</b>${a.exp<Date.now()?' <span class="mut">(perlu sambung ulang)</span>':''}<div class="mut">${fmt(u)}${l?' / '+fmt(l):''}</div>${l?`<div class="bar"><i style="width:${Math.min(100,u/l*100)}%"></i></div>`:''}</div>${a.exp<Date.now()?`<button class="p" onclick="reconnect('${esc(a.email)}')">Sambung ulang</button> `:''}<button onclick="rm('${esc(a.email)}')">Lepas</button></div>`}).join('')||'Belum ada akun.';
-  const tu=accounts.reduce((s,a)=>s+(+a.quota.usage||0),0),tl=accounts.reduce((s,a)=>s+(+a.quota.limit||0),0);
-  $('total').textContent=accounts.length?`Total gabungan: ${fmt(tu)}${tl?' dari '+fmt(tl):''}`:'';
-  $('fa').innerHTML='<option value="">Semua akun</option>'+accounts.map(a=>`<option>${esc(a.email)}</option>`).join('');
+function rm(i){
+  const a=accounts[i];if(!a)return;
+  if(accSel===a.email)accSel='';
+  accounts.splice(i,1);files=files.filter(f=>f.acc!==a.email);persist();drawAccounts();render();
 }
-function rm(e){accounts=accounts.filter(a=>a.email!==e);files=files.filter(f=>f.acc!==e);persist();drawAccounts();render()}
-async function load(){
-  if(!accounts.some(a=>a.exp>Date.now()))return;
-  $('st').textContent='Memuat…';
-  const q=$('q').value.trim().replace(/'/g,"\\'"),t=$('ft').value;
-  let cond=['trashed=false'];
-  if(q)cond.push(`name contains '${q}'`);
-  if(t)cond.push(t.endsWith('/')?`mimeType contains '${t}'`:`mimeType='${t}'`);
-  const url='https://www.googleapis.com/drive/v3/files?pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&q='+encodeURIComponent(cond.join(' and '));
-  files=[];const errs=[];let bad=false;
-  await Promise.all(accounts.filter(a=>a.exp>Date.now()).map(async a=>{
-    try{const d=await api(url,a.token);d.files.forEach(f=>files.push({...f,acc:a.email}))}
-    catch(e){if(e.message==='401'){a.exp=0;bad=true}errs.push(a.email+(e.message==='401'?' (token kedaluwarsa, tambah akun lagi)':''))}
+function selAcc(i){const a=accounts[i];if(!a)return;accSel=accSel===a.email?'':a.email;drawAccounts();render()}
+function drawAccounts(){
+  const tu=accounts.reduce((s,a)=>s+(+a.quota.usage||0),0);
+  const lim=accounts.length&&accounts.every(a=>+a.quota.limit>0)?accounts.reduce((s,a)=>s+(+a.quota.limit),0):0;
+  $('tot').textContent=accounts.length?fmt(tu,'0 B'):'—';
+  $('totbar').style.width=lim?Math.min(100,tu/lim*100)+'%':'0%';
+  $('totsub').textContent=accounts.length?accounts.length+' akun'+(lim?' • kapasitas '+fmt(lim):''):'Belum ada akun. Tekan “Tambah akun”.';
+  $('accs').innerHTML=accounts.map((a,i)=>{
+    const u=+a.quota.usage||0,l=+a.quota.limit||0,exp=a.exp<=Date.now(),c=COLORS[i%COLORS.length];
+    return `<div class="ac${accSel===a.email?' sel':''}" style="--c:${c}" onclick="selAcc(${i})"><div class="av">${esc(a.email[0].toUpperCase())}</div><div class="ai"><b>${esc(short(a.email))}</b><span class="mut">${exp?'perlu sambung ulang':fmt(u,'0 B')+(l?' / '+fmt(l):'')}</span><div class="bar2"><i style="width:${l?Math.min(100,u/l*100):0}%"></i></div></div><div class="aa">${exp?`<button class="chip p" onclick="event.stopPropagation();reconnect(${i})">Sambung</button>`:''}<button class="chip" onclick="event.stopPropagation();rm(${i})">Lepas</button></div></div>`;
+  }).join('')||'<div class="mut" style="padding:8px 2px">Belum ada akun terhubung.</div>';
+}
+function drawChips(){
+  $('chips').innerHTML=CH.map((c,i)=>`<button class="chip${flt===c[0]?' on':''}" onclick="setF(${i})">${c[1]}</button>`).join('');
+}
+function setF(i){flt=CH[i][0];drawChips();load()}
+
+/* ---------- daftar file ---------- */
+function query(){
+  const q=$('q').value.trim().replace(/\\/g,'\\\\').replace(/'/g,"\\'");const c=['trashed=false'];
+  if(q)c.push("name contains '"+q+"'");
+  if(flt)c.push(flt.endsWith('/')?"mimeType contains '"+flt+"'":"mimeType='"+flt+"'");
+  return c.join(' and ');
+}
+async function fetchPage(a,tok){
+  let u='https://www.googleapis.com/drive/v3/files?pageSize=50&orderBy=modifiedTime desc&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)&q='+encodeURIComponent(query());
+  if(tok)u+='&pageToken='+encodeURIComponent(tok);
+  const d=await api(u,a.token);nextTok[a.email]=d.nextPageToken||'';
+  return d.files.map(f=>({...f,acc:a.email}));
+}
+async function collect(list,useTok){
+  const errs=[];let bad=false;
+  await Promise.all(list.map(async a=>{
+    try{files.push(...await fetchPage(a,useTok?nextTok[a.email]:''))}
+    catch(e){if(e.message==='401'){a.exp=0;bad=true}errs.push(short(a.email)+(e.message==='401'?' (sambung ulang)':' ('+e.message+')'))}
   }));
-  if(bad){persist();drawAccounts()}
   files.sort((x,y)=>new Date(y.modifiedTime)-new Date(x.modifiedTime));
+  if(bad){persist();drawAccounts()}
   $('st').textContent=errs.length?'Gagal: '+errs.join(', '):'';
   render();
 }
-let shown=[],pid=0,ctl=null,curUrl=null,curF=null,curA=null;
-function render(){
-  const fa=$('fa').value;shown=files.filter(f=>!fa||f.acc===fa);
-  $('rows').innerHTML=shown.map((f,i)=>{
-    const folder=f.mimeType.includes('folder'),vid=(f.mimeType||'').startsWith('video/');
-    const ext=`<a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener" class="mut">↗</a>`;
-    const nm=folder?`<a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener">📁 ${esc(f.name)}</a>`:`<a class="play" href="#" onclick="play(${i});return false">${vid?'▶ ':''}${esc(f.name)}</a> ${ext}`;
-    return `<tr><td>${nm}</td><td><span class="tag">${esc(f.acc)}</span></td><td>${folder?'Folder':fmt(f.size)}</td><td>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">Tidak ada file.</td></tr>';
-  if(shown.length)$('st').textContent=shown.length+' file ditampilkan (maks. 100 per akun)';
+async function load(){
+  files=[];nextTok={};const v=valid();
+  if(!v.length){render();return}
+  $('st').textContent='Memuat…';await collect(v,false);
 }
+async function more(){const v=valid().filter(a=>nextTok[a.email]);if(v.length){$('st').textContent='Memuat…';await collect(v,true)}}
+function deb(){clearTimeout(dt);dt=setTimeout(load,450)}
+function render(){
+  shown=files.filter(f=>!accSel||f.acc===accSel);
+  $('list').innerHTML=shown.map((f,i)=>{
+    const folder=f.mimeType.includes('folder');
+    return `<div class="fi" onclick="openF(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><span>${folder?'Folder':fmt(f.size)}</span><span>•</span><span>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</span></div></div><button class="ib sm" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button></div>`;
+  }).join('')||`<div class="empty">${accounts.length?(valid().length?'Tidak ada file.':'Sambungkan ulang akun untuk melihat file.'):'Hubungkan akun Google untuk mulai.'}</div>`;
+  $('more').style.display=Object.values(nextTok).some(Boolean)?'block':'none';
+}
+
+/* ---------- pemutar ---------- */
 function stopMedia(){
   pid++;if(ctl){ctl.abort();ctl=null}
   const v=$('pv');v.pause();v.removeAttribute('src');v.load();
@@ -147,14 +340,16 @@ function preview(f){
 }
 const mediaUrl=f=>'https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media';
 async function play(i){
-  const f=shown[i],a=accounts.find(x=>x.email===f.acc);if(!a)return;
+  const f=shown[i],a=f&&accounts.find(x=>x.email===f.acc);if(!a)return;
+  if(a.exp<=Date.now()){alert('Token akun '+f.acc+' kedaluwarsa. Tekan “Sambung” pada akun itu.');return}
   stopMedia();curF=f;curA=a;$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
-  $('pdl').style.display=(f.mimeType||'').startsWith('video/')?'inline-block':'none';
-  if(!(f.mimeType||'').startsWith('video/')){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}
+  const isVid=(f.mimeType||'').startsWith('video/');
+  $('pdl').style.display=isVid?'inline-block':'none';
+  if(!isVid){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}
   const v=$('pv'),sw=navigator.serviceWorker,my=pid;
   if(!sw){$('pm').textContent='Browser tidak mendukung streaming. Pakai "Putar via unduh".';return}
   if(!sw.controller){$('pm').textContent='Menyiapkan streaming…';try{await sw.ready}catch(e){}if(my!==pid)return}
-  if(!sw.controller){$('pm').textContent='Streaming aktif setelah halaman dimuat ulang sekali. Refresh halaman, lalu buka video lagi.';return}
+  if(!sw.controller){$('pm').textContent='Streaming aktif setelah aplikasi dimuat ulang sekali. Tutup dan buka lagi aplikasinya, lalu putar video.';return}
   v.src='_stream/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&m='+encodeURIComponent(f.mimeType);
   $('pm').textContent='Memuat video…';
   v.play().catch(()=>{});
@@ -167,7 +362,7 @@ async function diag(f,a){
     if(!r.ok){try{const j=await r.json();const e=j.error||{};extra=' ('+((e.errors&&e.errors[0]&&e.errors[0].reason)||e.message||'')+')'}catch(x){}}
     else c.abort();
     if(my!==pid)return;
-    $('pm').textContent='Diagnosa: HTTP '+r.status+extra+', tipe '+ct+'. '+(r.ok?'Server OK, jadi kemungkinan codec/format tidak didukung atau streaming ditolak. Coba "Putar via unduh" atau Pratinjau Drive.':'Coba tambah akun lagi atau Pratinjau Drive.');
+    $('pm').textContent='Diagnosa: HTTP '+r.status+extra+', tipe '+ct+'. '+(r.ok?'Server OK; kemungkinan codec/format tidak didukung. Coba "Putar via unduh" atau Pratinjau Drive.':'Coba sambung ulang akun atau Pratinjau Drive.');
   }catch(e){if(my===pid)$('pm').textContent='Diagnosa gagal: '+e.message+'. Coba "Putar via unduh" atau Pratinjau Drive.'}
 }
 function vidErr(){
@@ -189,14 +384,11 @@ async function dl(){
     const v=$('pv');v.src=curUrl;v.play().catch(()=>{});
   }catch(e){if(my===pid)$('pm').textContent='Gagal mengunduh ('+e.message+'). Coba Pratinjau Drive.'}
 }
-function persist(){try{localStorage.setItem('accs',JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota}))))}catch(e){}}
-function reconnect(email){if(init())client.requestAccessToken({prompt:'',hint:email,login_hint:email})}
-function restore(){
-  try{const d=JSON.parse(localStorage.getItem('accs')||'[]');if(Array.isArray(d))accounts=d.filter(a=>a&&a.email&&a.token&&a.quota)}catch(e){}
-  if(accounts.length){drawAccounts();load()}
-}
+
+/* ---------- mulai ---------- */
+try{$('cid').value=localStorage.getItem('cid')||''}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-restore();
+showLock();
 </script>
 </body>
 </html>

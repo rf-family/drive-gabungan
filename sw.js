@@ -1,5 +1,5 @@
 // Service Worker: (1) streaming video Drive dengan header Authorization + Range, (2) cache cangkang aplikasi
-const CACHE='dg-v3',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='dg-v4',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });

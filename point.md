@@ -186,3 +186,12 @@ Tanggal: 20 Des 2026
 - Penyebab (dibaca dari kode @bubblewrap/core 1.28.1): Bubblewrap hanya menerima folder SDK yang punya `tools/` atau `bin/` langsung di dalamnya, dan mewajibkan build-tools 36.1.0. SDK bawaan runner menaruh sdkmanager di `cmdline-tools/<versi>/bin`.
 - Perbaikan: pasang `platforms;android-36` dan `build-tools;36.1.0`, buat symlink `$ANDROID_HOME/bin` ke folder bin cmdline-tools, pin `@bubblewrap/cli@1.28.1`, minSdkVersion di twa-manifest dinaikkan 21 → 24 (batas minimal Bubblewrap).
 - Belum teruji: langkah build/tanda tangan, unggah artefak, dan rilis.
+
+## Update: APK sukses; responsif, anti blok teks, kunci keyboard video (20 Des 2026)
+- Build APK berhasil (setelah PR #5 dan #6). APK diunduh dari Releases (xdrive.apk).
+- Permintaan: lebih responsif; di TWA jangan ada blok teks; saat memutar video jangan ada akses keyboard.
+- Responsif: kolom daftar 2-3 di layar lebar, akun jadi grid, lebar maks. 980/1180px, kisi menyesuaikan, area aman (notch) kiri/kanan, 100dvh, target sentuh 40px di layar sentuh, input 16px (cegah zoom iOS), pemutar landscape ringkas, rotasi layar diizinkan (manifest orientation any; twa-manifest default).
+- Mode aplikasi (`<html class="app">`) terdeteksi dari display-mode standalone/fullscreen, referrer android-app://, atau penanda sesi. Di mode ini: user-select none, tanpa menu tekan-lama, tanpa seleksi/drag; kolom input (cari, sandi) tetap bisa diketik/ditempel. Di browser biasa tidak berubah.
+- Pemutar: saat terbuka, semua tombol keyboard (keydown/keyup/keypress, termasuk spasi, panah, F, Esc, Tab) diblok; fokus dilepas dari input sehingga keyboard layar tertutup; #app diberi `inert`; video tabindex=-1. Dilepas saat pemutar ditutup/aplikasi terkunci. Penutupan lewat tombol "Tutup".
+- Keterbatasan: pratinjau Drive (iframe lintas-domain) tidak bisa dikontrol keyboard-nya dari halaman; video streaming/unduh sepenuhnya terkunci. Perubahan rotasi layar butuh APK baru (jalankan ulang Build APK); sisanya aktif setelah deploy + refresh.
+- Diuji jsdom (mode app, seleksi, kunci keyboard, regresi tampilan/urutan); belum diuji di HP.

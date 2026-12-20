@@ -222,3 +222,11 @@ Tanggal: 20 Des 2026
 - Mengambang di atas aplikasi lain memakai Picture-in-Picture Chrome. Tidak perlu ubah APK (TWA dijalankan oleh Chrome); ketersediaan tergantung versi Android/Chrome. Tombol ⧉ hanya tampil bila didukung. Saat PiP aktif aplikasi tidak terkunci otomatis. Belum diuji di HP.
 - Keyboard tetap terkunci saat pemutar terbuka.
 - Diuji (jsdom/mock): riwayat, enkripsi ulang saat ganti sandi, unduh, gestur, zoom, PiP, SW _dl. Belum di HP.
+
+## Update: cache video sementara di perangkat (20 Des 2026)
+- Pertanyaan: bisakah cache video yang diputar tersimpan sementara di perangkat? Jawaban: bisa, sudah dibuat.
+- Cara kerja: service worker menyimpan video yang diputar per potongan 2 MB di Cache Storage (`dg-media`). Putar ulang dan geser mundur tidak mengunduh lagi; potongan yang ada di cache bisa diputar tanpa koneksi. Potongan yang belum ada diambil dari Drive.
+- Pengaturan (⚙️): ukuran cache Mati / 256 MB / 512 MB / 1 GB (default) / 2 GB; info pemakaian; tombol Hapus cache video; opsi "Hapus cache saat aplikasi dikunci" (default mati). Menurunkan batas di bawah pemakaian atau memilih Mati menghapus cache.
+- "Sementara": bila penuh, potongan yang paling lama tidak dipakai dibuang (LRU); yang tidak dipakai 7 hari dibuang (saat ada pemutaran baru dan saat aplikasi dibuka); semua dihapus oleh Atur ulang data. Browser/Android juga boleh menghapus cache saat penyimpanan penuh.
+- Catatan privasi: isi cache tersimpan tidak terenkripsi di penyimpanan aplikasi/Chrome pada perangkat ini (hanya bisa dibaca aplikasi ini). Untuk perangkat bersama, aktifkan "Hapus cache saat dikunci" atau pilih Mati.
+- Unduhan (_dl) dan "Putar via unduh" tidak memakai cache ini. Diuji dengan Cache API/Drive tiruan; belum di HP.

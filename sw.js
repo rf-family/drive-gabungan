@@ -1,10 +1,10 @@
 // Service Worker: (1) streaming video Drive dengan header Authorization + Range, (2) cache cangkang aplikasi
-const CACHE='dg-v5',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='dg-v6',MEDIA='dg-media',CH=2*1024*1024,TTL=7*86400e3,IDX='https://cache.local/_index',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==MEDIA).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
@@ -30,6 +30,8 @@ async function stream(req,u,id){
   }
   if(start>=size)return new Response('',{status:416,headers:{'Content-Range':'bytes */'+size}});
   end=Math.min(end,start+16*1024*1024-1);
+  const limit=+u.searchParams.get('c')||0;
+  if(limit>0)return cachedStream(id,tok,size,type,start,end,limit);
   const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+start+'-'+end}});
   if(res.status!==206&&res.status!==200)return new Response('Drive HTTP '+res.status,{status:res.status});
   return new Response(res.body,{status:206,headers:{'Content-Type':type,'Content-Length':String(end-start+1),'Content-Range':'bytes '+start+'-'+end+'/'+size,'Accept-Ranges':'bytes'}});
@@ -46,4 +48,59 @@ async function download(u,id){
   h.set('Content-Disposition','attachment; filename="'+ascii+'"; filename*=UTF-8\'\''+encodeURIComponent(name).replace(/[\'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase()));
   h.set('Cache-Control','no-store');
   return new Response(res.body,{status:200,headers:h});
+}
+
+/* ---- cache video sementara: potongan 2 MB, LRU, kedaluwarsa 7 hari ---- */
+let chain=Promise.resolve();
+const serial=fn=>{const p=chain.then(fn,fn);chain=p.catch(()=>{});return p};
+const inflight=new Map();
+async function loadIdx(c){try{const r=await c.match(IDX);if(r)return await r.json()}catch(e){}return{c:{},n:0}}
+async function saveIdx(c,x){await c.put(IDX,new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}))}
+function getChunk(id,i,tok,size,limit){
+  const key='https://cache.local/'+id+'/'+i;
+  if(inflight.has(key))return inflight.get(key);
+  const p=(async()=>{
+    const c=await caches.open(MEDIA),hit=await c.match(key);
+    if(hit){
+      const b=new Uint8Array(await hit.arrayBuffer());
+      serial(async()=>{const x=await loadIdx(c),m=x.c[key];if(m&&Date.now()-m[1]>60000){m[1]=Date.now();await saveIdx(c,x)}});
+      return b;
+    }
+    const s=i*CH,e=Math.min(s+CH-1,size-1);
+    const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+s+'-'+e}});
+    if(res.status!==206&&res.status!==200){const er=new Error('Drive HTTP '+res.status);er.status=res.status;throw er}
+    const b=new Uint8Array(await res.arrayBuffer());
+    if(b.length!==e-s+1){const er=new Error('Potongan tidak lengkap');er.status=502;throw er}
+    await serial(async()=>{
+      const x=await loadIdx(c),now=Date.now();
+      if(x.c[key]){x.n-=x.c[key][0];delete x.c[key]}
+      for(const k of Object.keys(x.c))if(now-x.c[k][1]>TTL){x.n-=x.c[k][0];delete x.c[k];await c.delete(k)}
+      while(x.n+b.length>limit&&Object.keys(x.c).length){
+        let ok=null,ot=Infinity;for(const k in x.c)if(x.c[k][1]<ot){ot=x.c[k][1];ok=k}
+        x.n-=x.c[ok][0];delete x.c[ok];await c.delete(ok);
+      }
+      if(b.length<=limit){await c.put(key,new Response(b,{headers:{'Content-Length':String(b.length)}}));x.n+=b.length;x.c[key]=[b.length,now]}
+      await saveIdx(c,x);
+    });
+    return b;
+  })();
+  inflight.set(key,p);
+  p.then(()=>inflight.delete(key),()=>inflight.delete(key));
+  return p;
+}
+async function cachedStream(id,tok,size,type,start,end,limit){
+  const first=Math.floor(start/CH),last=Math.floor(end/CH);
+  let b0;
+  try{b0=await getChunk(id,first,tok,size,limit)}catch(e){return new Response(String(e.message),{status:e.status||502})}
+  let i=first;
+  const body=new ReadableStream({async pull(ctrl){
+    try{
+      if(i>last){ctrl.close();return}
+      const b=i===first?b0:await getChunk(id,i,tok,size,limit);
+      const off=i===first?start-i*CH:0,to=i===last?end-i*CH+1:b.length;
+      ctrl.enqueue(b.subarray(off,to));i++;
+      if(i>last)ctrl.close();
+    }catch(e){ctrl.error(e)}
+  }});
+  return new Response(body,{status:206,headers:{'Content-Type':type,'Content-Length':String(end-start+1),'Content-Range':'bytes '+start+'-'+end+'/'+size,'Accept-Ranges':'bytes'}});
 }

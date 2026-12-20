@@ -159,6 +159,7 @@ input,select{font-size:16px}
 .hh{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 6px}.hh b{font-size:15px}.hh .chip{padding:5px 12px;font-size:12px}
 #hist{margin-bottom:10px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.sheet select{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--fg)}
 </style>
 </head>
 <body>
@@ -210,6 +211,11 @@ input,select{font-size:16px}
   <button class="btn p" onclick="saveCid()">Simpan</button>
   <div id="cmsg" class="err"></div>
   <label class="chk"><input id="dlopt" type="checkbox" onchange="setDl(this.checked)"> Izinkan unduh file</label>
+  <div class="mut">Cache video sementara di perangkat ini (putar ulang dan geser mundur tidak mengunduh lagi)</div>
+  <select id="mcl" onchange="setMc(+this.value)"><option value="0">Mati</option><option value="268435456">256 MB</option><option value="536870912">512 MB</option><option value="1073741824">1 GB</option><option value="2147483648">2 GB</option></select>
+  <div id="mcinfo" class="mut"></div>
+  <button class="btn" onclick="clearMedia(true)">🗑 Hapus cache video</button>
+  <label class="chk"><input id="mclk" type="checkbox" onchange="setClk(this.checked)"> Hapus cache saat aplikasi dikunci</label>
   <button class="btn" onclick="sheet('pwsheet')">🔑 Ganti sandi aplikasi / sandi file</button>
   <button class="btn" onclick="clearHist(true)">🕘 Hapus riwayat terakhir dibuka</button>
   <div class="mut">Aplikasi terkunci otomatis setelah 1 menit di latar belakang. Sandi file diminta lagi setiap 5 menit.</div>
@@ -298,10 +304,10 @@ let accounts=[],files=[],shown=[],client=null,key=null,fileOk=0,hiddenAt=0,flt='
 let view='grid',sk='name',sd='asc';const ff=true;
 const TABS=[['home','Beranda'],['star','Berbintang'],['shared','Dibagikan'],['files','Drive Saya']];
 const ST={home:{k:'mod',d:'desc'},star:{k:'mod',d:'desc'},shared:{k:'mod',d:'desc'},files:{k:'name',d:'asc'}};
-let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true;
+let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true,mc=1073741824,clk=false;
 const SK={mod:{l:'Diubah',api:'modifiedTime',v:f=>+new Date(f.modifiedTime)||0,d:'desc'},cre:{l:'Dibuat',api:'createdTime',v:f=>+new Date(f.createdTime)||0,d:'desc'},name:{l:'Nama',api:'name_natural',v:f=>f.name||'',d:'asc'},size:{l:'Ukuran',api:'quotaBytesUsed',v:f=>+f.quotaBytesUsed||+f.size||0,d:'desc'},type:{l:'Tipe',api:'',v:f=>f.mimeType||'',d:'asc'},acc:{l:'Akun',api:'',v:f=>f.acc||'',d:'asc'}};
 const VIEWS=[['list','☰','Daftar'],['compact','≡','Ringkas'],['grid','▦','Kisi'],['det','▤','Detail']];
-try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
+try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;if([0,268435456,536870912,1073741824,2147483648].includes(P.mc))mc=P.mc;clk=!!P.clk;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
 function useTabSort(){sk=ST[tab].k;sd=ST[tab].d}useTabSort();
 const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>';
 
@@ -358,17 +364,18 @@ async function submitLock(){
 async function enterApp(){
   $('lock').style.display='none';$('app').style.display='block';
   ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');
-  await restore();await restoreSess();await restoreHist();$('dlopt').checked=dlOn;tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
+  await restore();await restoreSess();await restoreHist();$('dlopt').checked=dlOn;$('mcl').value=String(mc);$('mclk').checked=clk;mcPurge();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
   if(sbSess)await cloudSync(false);else if(valid().length)load();
 }
 function lock(){
+  if(clk)clearMedia();
   key=null;fileOk=0;accounts=[];files=[];shown=[];hist=[];nextTok={};fpCb=null;
   closePlayer();navReset();sbSess=null;cloudSet.clear();tab='files';path=[];useTabSort();closeSheets();$('list').innerHTML='';drawAccounts();showLock();
 }
 function resetAll(){
   if(!confirm('Hapus semua data aplikasi (akun tersambung dan sandi)? Anda perlu membuat sandi baru dan menyambungkan akun lagi.'))return;
   ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs','dg_hist'].forEach(k=>localStorage.removeItem(k));
-  sbSess=null;cloudSet.clear();hist=[];key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
+  clearMedia();sbSess=null;cloudSet.clear();hist=[];key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hiddenAt=Date.now();
@@ -378,6 +385,25 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 
+/* ---------- cache video sementara (dikelola service worker) ---------- */
+const MEDIA_CACHE='dg-media',MEDIA_IDX='https://cache.local/_index';
+async function mcUsage(){try{const c=await caches.open(MEDIA_CACHE),r=await c.match(MEDIA_IDX);if(!r)return{n:0,k:0};const x=await r.json();return{n:x.n||0,k:Object.keys(x.c||{}).length}}catch(e){return{n:0,k:0}}}
+async function refreshMc(){const u=await mcUsage();$('mcinfo').textContent=mc?'Terpakai '+fmt(u.n,'0 B')+' dari '+fmt(mc)+'. Yang paling lama tidak dipakai dihapus otomatis, dan yang 7 hari tidak dipakai ikut dibuang.':'Cache mati: video selalu diunduh ulang dari Drive.'}
+async function mcPurge(){
+  try{
+    const c=await caches.open(MEDIA_CACHE),r=await c.match(MEDIA_IDX);if(!r)return;
+    const x=await r.json(),now=Date.now();let ch=false;
+    for(const k of Object.keys(x.c||{}))if(now-x.c[k][1]>7*86400e3){x.n-=x.c[k][0];delete x.c[k];await c.delete(k);ch=true}
+    if(ch)await c.put(MEDIA_IDX,new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));
+  }catch(e){}
+}
+async function clearMedia(ask){
+  if(ask&&!confirm('Hapus semua cache video di perangkat ini?'))return;
+  try{await caches.delete(MEDIA_CACHE)}catch(e){}
+  refreshMc();
+}
+async function setMc(v){mc=v;savePref();const u=await mcUsage();if(v===0||u.n>v)await clearMedia();refreshMc()}
+function setClk(on){clk=!!on;savePref()}
 /* ---------- ganti sandi ---------- */
 function pmsg(t){$('pwmsg').textContent=t||''}
 async function sealAll(k){
@@ -474,7 +500,7 @@ function drawBC(){
 }
 
 /* ---------- sheet ---------- */
-function sheet(id){$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
+function sheet(id){if(id==='set'){$('mcl').value=String(mc);$('mclk').checked=clk;$('dlopt').checked=dlOn;refreshMc()}$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
 function closeSheets(){$('bd').style.display='none';document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'))}
 function badKey(k){if(/^sb_secret_/.test(k))return true;try{const p=JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.role==='service_role'}catch(e){return false}}
 function saveCid(){
@@ -539,7 +565,7 @@ function drawChips(){
   drawToolbar();
 }
 function setF(i){flt=CH[i][0];drawChips();load()}
-function savePref(){ST[tab]={k:sk,d:sd};try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn}))}catch(e){}}
+function savePref(){ST[tab]={k:sk,d:sd};try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn,mc,clk}))}catch(e){}}
 function dirLabel(){const a=sd==='asc';if(sk==='mod'||sk==='cre')return a?'⬆ Terlama':'⬇ Terbaru';if(sk==='size')return a?'⬆ Terkecil':'⬇ Terbesar';return a?'⬆ A → Z':'⬇ Z → A'}
 function drawToolbar(){
   $('sk').innerHTML=Object.keys(SK).map(k=>`<option value="${k}"${k===sk?' selected':''}>Urut: ${SK[k].l}</option>`).join('');
@@ -739,7 +765,7 @@ async function playF(f){
   if(!sw){$('pm').textContent='Browser tidak mendukung streaming. Pakai "Putar via unduh".';return}
   if(!sw.controller){$('pm').textContent='Menyiapkan streaming…';try{await sw.ready}catch(e){}if(my!==pid)return}
   if(!sw.controller){$('pm').textContent='Streaming aktif setelah aplikasi dimuat ulang sekali. Tutup dan buka lagi aplikasinya, lalu putar lagi.';return}
-  v.src='_stream/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&m='+encodeURIComponent(f.mimeType);
+  v.src='_stream/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&m='+encodeURIComponent(f.mimeType)+'&c='+mc;
   $('pm').textContent='Memuat…';showCtl();
   try{if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:f.name,artist:short(f.acc)});

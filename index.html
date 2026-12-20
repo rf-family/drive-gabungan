@@ -9,6 +9,12 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Drive Gabungan</title>
+<script>
+/* Mode aplikasi (TWA/PWA terpasang): tandai <html class="app"> */
+(function(){try{var m=function(q){return window.matchMedia&&matchMedia(q).matches};
+var a=m('(display-mode: standalone)')||m('(display-mode: fullscreen)')||m('(display-mode: minimal-ui)')||navigator.standalone===true||(document.referrer||'').indexOf('android-app://')===0||sessionStorage.getItem('dg_app')==='1';
+if(a){sessionStorage.setItem('dg_app','1');document.documentElement.classList.add('app')}}catch(e){}})();
+</script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--bg:#0b0d12;--s:#14171f;--s2:#1b1f2a;--line:rgba(255,255,255,.09);--fg:#eef0f6;--mut:#8b91a3;--a1:#6d7cff;--a2:#35c7ff;--err:#ff6b7a}
@@ -79,10 +85,37 @@ input:focus{border-color:var(--a1)}
 .dr:active{background:var(--s2)}.dn{display:flex;align-items:center;gap:8px;min-width:0}.dn .t{min-width:0}.dn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
 .dn small{display:block;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dr .ds,.dr .dd{color:var(--mut);white-space:nowrap}
-.empty{text-align:center;color:var(--mut);padding:40px 10px}
+/* ---- responsif & mode aplikasi ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;overflow-x:hidden}
+input,select{font-size:16px}
+#app{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.fn,.fm,.gn,.dn b{min-width:0}
+@media(pointer:coarse){.chip{min-height:40px}.aa .chip{min-height:30px}.seg button{height:40px;width:42px}.ib.sm{width:38px;height:38px}}
+@media(min-width:700px){
+  #app{max-width:980px}
+  #accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));overflow:visible}.ac{width:auto}
+  #list.v-list,#list.v-compact{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+  .gridv{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
+@media(min-width:1100px){#app{max-width:1180px}#list.v-list,#list.v-compact{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:380px){.big{font-size:28px}.ac{width:210px}.gridv{grid-template-columns:repeat(2,minmax(0,1fr))}.tb select{max-width:100%}}
+@media(orientation:landscape) and (max-height:520px){
+  #pl{padding:calc(6px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px));gap:4px}
+  #pl .t{flex-wrap:nowrap}#pl button{padding:6px 10px}#pm:empty{display:none}
+  .sheet{max-height:94vh;max-height:94dvh}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* mode aplikasi: tanpa blok teks / menu tekan-lama */
+.app,.app *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app input,.app textarea{-webkit-user-select:text;user-select:text}
+.app img,.app a{-webkit-user-drag:none}
+/* player: tanpa fokus keyboard */
+#pv:focus,#pv:focus-visible{outline:none}
+.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 10px}
 /* sheets */
 #bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:55}
-.sheet{position:fixed;left:0;right:0;bottom:0;transform:translateY(105%);transition:transform .25s;background:var(--s);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));z-index:60;max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px;max-width:760px;margin:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;transform:translateY(105%);transition:transform .25s;background:var(--s);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));z-index:60;max-height:88vh;max-height:88dvh;overflow:auto;display:flex;flex-direction:column;gap:10px;max-width:760px;margin:auto}
 .sheet.open{transform:none}.sheet h3{margin:0 0 2px}
 /* player */
 #pl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:70;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));gap:8px;color:#fff}
@@ -156,7 +189,7 @@ input:focus{border-color:var(--a1)}
 <div id="pl">
   <div class="t"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="pbtn">Pratinjau Drive</button><button onclick="closePlayer()">Tutup</button></div>
   <div id="pm"></div>
-  <video id="pv" controls playsinline onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
+  <video id="pv" controls playsinline tabindex="-1" disablepictureinpicture onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
   <iframe id="pf" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </div>
 
@@ -369,7 +402,7 @@ function deb(){clearTimeout(dt);dt=setTimeout(load,450)}
 function render(){
   shown=files.filter(f=>!accSel||f.acc===accSel);
   const L=$('list'),D=f=>new Date(f.modifiedTime).toLocaleDateString('id-ID'),S=f=>isF(f)?'Folder':fmt(f.size),X=i=>`<button class="ib sm" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button>`;
-  L.className=view==='grid'?'gridv':'';
+  L.className=view==='grid'?'gridv':'v-'+view;
   let h;
   if(view==='compact')h=shown.map((f,i)=>`<div class="fi cp" onclick="openF(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div></div><span class="cm">${S(f)} · ${D(f)}</span>${X(i)}</div>`).join('');
   else if(view==='grid')h=shown.map((f,i)=>`<div class="gc" onclick="openF(${i})"><button class="ib gx" onclick="event.stopPropagation();ext(${i})" aria-label="Buka di Drive">↗</button><div class="gi">${ico(f.mimeType)}</div><div class="gn">${esc(f.name)}</div><div class="gm"><span class="d" style="background:${col(f.acc)}"></span><span>${S(f)} · ${D(f)}</span></div></div>`).join('');
@@ -389,7 +422,20 @@ function stopMedia(){
   if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
   $('pf').src='about:blank';$('pf').style.display='none';v.style.display='block';$('pm').textContent='';
 }
-function closePlayer(){stopMedia();curF=null;$('pl').style.display='none'}
+/* kunci keyboard selama pemutar terbuka */
+function kbBlock(e){e.preventDefault();e.stopImmediatePropagation()}
+let kbOn=false;
+function kbLock(on){
+  if(on===kbOn)return;kbOn=on;const m=['keydown','keyup','keypress'];
+  m.forEach(t=>on?window.addEventListener(t,kbBlock,true):window.removeEventListener(t,kbBlock,true));
+  const a=$('app');if(a){if(on){a.setAttribute('inert','');a.setAttribute('aria-hidden','true')}else{a.removeAttribute('inert');a.removeAttribute('aria-hidden')}}
+  if(on){const e=document.activeElement;if(e&&e!==document.body&&e.blur)e.blur()}
+}
+function closePlayer(){stopMedia();curF=null;$('pl').style.display='none';kbLock(false)}
+const isAppMode=()=>document.documentElement.classList.contains('app');
+document.addEventListener('contextmenu',e=>{if(isAppMode()&&!(e.target.closest&&e.target.closest('input,textarea')))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(isAppMode()&&!(e.target.closest&&e.target.closest('input,textarea')))e.preventDefault()});
+document.addEventListener('dragstart',e=>{if(isAppMode())e.preventDefault()});
 function preview(f){
   stopMedia();$('pv').style.display='none';$('pf').style.display='block';
   $('pf').src='https://drive.google.com/file/d/'+f.id+'/preview?authuser='+encodeURIComponent(f.acc);
@@ -398,7 +444,7 @@ const mediaUrl=f=>'https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media'
 async function play(i){
   const f=shown[i],a=f&&accounts.find(x=>x.email===f.acc);if(!a)return;
   if(a.exp<=Date.now()){alert('Token akun '+f.acc+' kedaluwarsa. Tekan “Sambung” pada akun itu.');return}
-  stopMedia();curF=f;curA=a;$('pl').style.display='flex';$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
+  stopMedia();curF=f;curA=a;$('pl').style.display='flex';kbLock(true);$('pt').textContent=f.name;$('pbtn').onclick=()=>preview(f);
   const isVid=(f.mimeType||'').startsWith('video/');
   $('pdl').style.display=isVid?'inline-block':'none';
   if(!isVid){preview(f);$('pm').textContent='Pratinjau Drive (akun '+f.acc+' harus login di browser ini).';return}

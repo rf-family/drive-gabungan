@@ -4,7 +4,7 @@
   "name": "Drive Gabungan",
   "launcherName": "xDrive",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "default",
   "themeColor": "#0b0d12",
   "navigationColor": "#0b0d12",
   "navigationColorDark": "#0b0d12",

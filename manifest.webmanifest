@@ -6,7 +6,7 @@
   "start_url": "/drive-gabungan/",
   "scope": "/drive-gabungan/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "lang": "id",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",

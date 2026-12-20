@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive Gabungan</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#fafaf8;--fg:#1c1c1a;--mut:#6b6b66;--card:#fff;--line:#e4e4de;--acc:#2f6fed}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--fg:#eeeeea;--mut:#9a9a94;--card:#1f1f1d;--line:#333330;--acc:#6b9bff}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:16px;max-width:960px;margin:auto}
+h1{font-size:20px;margin:0 0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:180px}
+.mut{color:var(--mut);font-size:13px}.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}.bar>i{display:block;height:100%;background:var(--acc)}
+.acc{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.acc:first-child{border-top:0}
+.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:14px}
+a{color:var(--acc);text-decoration:none}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+</style>
+</head>
+<body>
+<h1>Drive Gabungan</h1>
+
+<div class="card">
+  <div class="mut" style="margin-bottom:6px">Google OAuth Client ID (Web application)</div>
+  <div class="row"><input id="cid" placeholder="xxxx.apps.googleusercontent.com"><button onclick="saveCid()">Simpan</button></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between"><b>Akun terhubung</b><button class="p" onclick="addAccount()">+ Tambah akun</button></div>
+  <div id="accs" class="mut" style="margin-top:8px">Belum ada akun.</div>
+  <div id="total" class="mut" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <input id="q" placeholder="Cari nama file di semua akun…" onkeydown="if(event.key==='Enter')load()">
+    <select id="fa" onchange="render()"><option value="">Semua akun</option></select>
+    <select id="ft" onchange="load()">
+      <option value="">Semua tipe</option>
+      <option value="application/vnd.google-apps.folder">Folder</option>
+      <option value="application/pdf">PDF</option>
+      <option value="application/vnd.google-apps.document">Docs</option>
+      <option value="application/vnd.google-apps.spreadsheet">Sheets</option>
+      <option value="image/">Gambar</option>
+    </select>
+    <button class="p" onclick="load()">Cari</button>
+  </div>
+  <div id="st" class="mut" style="margin-top:8px"></div>
+</div>
+
+<div class="card tbl"><table>
+  <thead><tr><th>Nama</th><th>Akun</th><th>Ukuran</th><th>Diubah</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+
+<script>
+const SCOPE='https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email';
+let accounts=[],files=[],client=null,pending=null;
+const $=id=>document.getElementById(id);
+const fmt=b=>{b=+b;if(!b)return'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+try{$('cid').value=localStorage.getItem('cid')||''}catch(e){}
+function saveCid(){try{localStorage.setItem('cid',$('cid').value.trim())}catch(e){}client=null;alert('Tersimpan.')}
+function init(){
+  const id=$('cid').value.trim();
+  if(!id){alert('Isi Client ID dulu.');return false}
+  if(!window.google){alert('Library Google belum termuat. Coba lagi.');return false}
+  if(!client)client=google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPE,prompt:'select_account',
+    callback:async r=>{if(r.error){alert('Gagal: '+r.error);return}await onToken(r)}});
+  return true;
+}
+function addAccount(){if(init())client.requestAccessToken({prompt:'select_account'})}
+async function api(url,tok){const r=await fetch(url,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status);return r.json()}
+async function onToken(r){
+  try{
+    const about=await api('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota',r.access_token);
+    const email=about.user.emailAddress;
+    const a={email,token:r.access_token,quota:about.storageQuota};
+    const i=accounts.findIndex(x=>x.email===email);
+    if(i>=0)accounts[i]=a;else accounts.push(a);
+    drawAccounts();load();
+  }catch(e){alert('Gagal membaca akun: '+e.message)}
+}
+function drawAccounts(){
+  $('accs').innerHTML=accounts.map(a=>{
+    const l=+a.quota.limit||0,u=+a.quota.usage||0;
+    return `<div class="acc"><div style="flex:1"><b>${esc(a.email)}</b><div class="mut">${fmt(u)}${l?' / '+fmt(l):''}</div>${l?`<div class="bar"><i style="width:${Math.min(100,u/l*100)}%"></i></div>`:''}</div><button onclick="rm('${esc(a.email)}')">Lepas</button></div>`}).join('')||'Belum ada akun.';
+  const tu=accounts.reduce((s,a)=>s+(+a.quota.usage||0),0),tl=accounts.reduce((s,a)=>s+(+a.quota.limit||0),0);
+  $('total').textContent=accounts.length?`Total gabungan: ${fmt(tu)}${tl?' dari '+fmt(tl):''}`:'';
+  $('fa').innerHTML='<option value="">Semua akun</option>'+accounts.map(a=>`<option>${esc(a.email)}</option>`).join('');
+}
+function rm(e){accounts=accounts.filter(a=>a.email!==e);files=files.filter(f=>f.acc!==e);drawAccounts();render()}
+async function load(){
+  if(!accounts.length)return;
+  $('st').textContent='Memuat…';
+  const q=$('q').value.trim().replace(/'/g,"\\'"),t=$('ft').value;
+  let cond=['trashed=false'];
+  if(q)cond.push(`name contains '${q}'`);
+  if(t)cond.push(t.endsWith('/')?`mimeType contains '${t}'`:`mimeType='${t}'`);
+  const url='https://www.googleapis.com/drive/v3/files?pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&q='+encodeURIComponent(cond.join(' and '));
+  files=[];const errs=[];
+  await Promise.all(accounts.map(async a=>{
+    try{const d=await api(url,a.token);d.files.forEach(f=>files.push({...f,acc:a.email}))}
+    catch(e){errs.push(a.email+(e.message==='401'?' (token kedaluwarsa, tambah akun lagi)':''))}
+  }));
+  files.sort((x,y)=>new Date(y.modifiedTime)-new Date(x.modifiedTime));
+  $('st').textContent=errs.length?'Gagal: '+errs.join(', '):'';
+  render();
+}
+function render(){
+  const fa=$('fa').value,list=files.filter(f=>!fa||f.acc===fa);
+  $('rows').innerHTML=list.map(f=>`<tr><td><a href="${esc(f.webViewLink||'#')}" target="_blank" rel="noopener">${esc(f.name)}</a></td><td><span class="tag">${esc(f.acc)}</span></td><td>${f.mimeType.includes('folder')?'Folder':fmt(f.size)}</td><td>${new Date(f.modifiedTime).toLocaleDateString('id-ID')}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Tidak ada file.</td></tr>';
+  if(list.length)$('st').textContent=list.length+' file ditampilkan (maks. 100 per akun)';
+}
+</script>
+</body>
+</html>

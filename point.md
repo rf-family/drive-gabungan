@@ -195,3 +195,10 @@ Tanggal: 20 Des 2026
 - Pemutar: saat terbuka, semua tombol keyboard (keydown/keyup/keypress, termasuk spasi, panah, F, Esc, Tab) diblok; fokus dilepas dari input sehingga keyboard layar tertutup; #app diberi `inert`; video tabindex=-1. Dilepas saat pemutar ditutup/aplikasi terkunci. Penutupan lewat tombol "Tutup".
 - Keterbatasan: pratinjau Drive (iframe lintas-domain) tidak bisa dikontrol keyboard-nya dari halaman; video streaming/unduh sepenuhnya terkunci. Perubahan rotasi layar butuh APK baru (jalankan ulang Build APK); sisanya aktif setelah deploy + refresh.
 - Diuji jsdom (mode app, seleksi, kunci keyboard, regresi tampilan/urutan); belum diuji di HP.
+
+## Update: rilis APK otomatis (20 Des 2026)
+- Permintaan: setelah ini APK dirilis otomatis.
+- Workflow `Build APK (TWA)` kini juga jalan otomatis di setiap push ke `main` (termasuk saat PR di-merge), kecuali perubahan hanya pada berkas .md/.gitignore. Tetap bisa manual dan lewat tag v*.
+- Saat jalan karena push: menunggu GitHub Pages selesai deploy commit itu (maks. 6 menit) supaya ikon/manifest terbaru terbaca, lalu build, tanda tangan, dan buat Release `build-N` (ditandai latest) dengan catatan berisi pesan commit.
+- Satu build pada satu waktu (concurrency). versionCode = 100 + nomor run, jadi tiap APK bisa memperbarui yang terpasang.
+- Catatan: perubahan web saja (index.html) sebenarnya tidak butuh APK baru karena TWA memuat situs; rilis tetap dibuat agar sederhana. Bisa dipersempit ke `paths: twa/**, manifest, ikon` bila terlalu ramai.

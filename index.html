@@ -160,6 +160,9 @@ input,select{font-size:16px}
 #hist{margin-bottom:10px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px}
 .sheet select{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--fg)}
+#pph{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;color:#bbb;word-break:break-word}
+#pph .big{font-size:72px}#pph .big svg{width:84px;height:84px;fill:#c4c7d4}
+#pw.doc #pc{display:none}
 </style>
 </head>
 <body>
@@ -274,11 +277,12 @@ input,select{font-size:16px}
 </div>
 
 <div id="pl">
-  <div class="t"><span id="pt"></span><button id="pdl" onclick="dl()">Putar via unduh</button><button id="psv" onclick="saveFile()">⬇ Unduh</button><button onclick="closePlayer()">Tutup</button></div>
+  <div class="t"><button onclick="navFile(-1)" aria-label="File sebelumnya">‹</button><span id="pt"></span><button onclick="navFile(1)" aria-label="File berikutnya">›</button><button id="pdl" onclick="dl()">Putar via unduh</button><button id="psv" onclick="saveFile()">⬇ Unduh</button><button onclick="closePlayer()">Tutup</button></div>
   <div id="pm"></div>
   <div id="pw">
     <video id="pv" playsinline preload="auto" tabindex="-1" onloadeddata="$('pm').textContent=''" onerror="vidErr()"></video>
     <img id="pimg" alt="">
+    <div id="pph"></div>
     <div id="pg"></div>
     <div id="pfx"></div>
     <div id="pc">
@@ -727,7 +731,7 @@ function stopMedia(){
   const v=$('pv');v.pause();v.removeAttribute('src');v.load();
   if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
   const im=$('pimg');im.removeAttribute('src');im.style.display='none';v.style.display='block';
-  $('pw').style.display='block';$('pw').classList.remove('img','hide');zReset();syncCtl();$('pm').textContent='';
+  $('pw').style.display='block';$('pw').classList.remove('img','doc','hide');$('pph').style.display='none';zReset();syncCtl();$('pm').textContent='';
 }
 /* kunci keyboard selama pemutar terbuka */
 function kbBlock(e){e.preventDefault();e.stopImmediatePropagation()}
@@ -755,12 +759,14 @@ async function playF(f){
   if(a.exp<=Date.now()){alert('Token akun '+f.acc+' kedaluwarsa. Buka ikon 👤 lalu tekan “Sambung” pada akun itu.');return}
   stopMedia();curF=f;curA=a;$('pl').style.display='flex';kbLock(true);
   if(hstack[hstack.length-1]!=='p')histPush('p');
-  addHist(f);$('pt').textContent=f.name;
+  addHist(f);
+  { const L=shown.filter(x=>!isF(x)),pi=L.findIndex(x=>x.id===f.id&&x.acc===f.acc);
+    $('pt').textContent=f.name+(pi>=0&&L.length>1?'  ('+(pi+1)+'/'+L.length+(Object.values(nextTok).some(Boolean)?'+':'')+')':'') }
   const m=f.mimeType||'',isMedia=m.startsWith('video/')||m.startsWith('audio/'),isImg=m.startsWith('image/');
   $('pdl').style.display=isMedia?'inline-block':'none';$('psv').style.display=dlOn?'inline-block':'none';
   $('pip').style.display=(isMedia&&document.pictureInPictureEnabled)?'':'none';
   if(isImg){$('pw').classList.add('img');showImage(f,a);return}
-  if(!isMedia){$('pw').style.display='none';$('pm').textContent='Jenis file ini tidak bisa dibuka di dalam aplikasi.'+(dlOn?' Gunakan tombol Unduh.':'');return}
+  if(!isMedia){V.style.display='none';$('pw').classList.add('doc');$('pph').style.display='flex';$('pph').innerHTML='<div class="big">'+ico(m)+'</div><div>'+esc(f.name)+'</div>';$('pm').textContent='Jenis file ini tidak bisa dibuka di dalam aplikasi.'+(dlOn?' Gunakan tombol Unduh.':'');return}
   const v=$('pv'),sw=navigator.serviceWorker,my=pid;
   if(!sw){$('pm').textContent='Browser tidak mendukung streaming. Pakai "Putar via unduh".';return}
   if(!sw.controller){$('pm').textContent='Menyiapkan streaming…';try{await sw.ready}catch(e){}if(my!==pid)return}
@@ -770,7 +776,7 @@ async function playF(f){
   try{if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:f.name,artist:short(f.acc)});
     const H=(n,fn)=>{try{navigator.mediaSession.setActionHandler(n,fn)}catch(e){}};
-    H('play',()=>v.play());H('pause',()=>v.pause());H('seekbackward',()=>seekBy(-10));H('seekforward',()=>seekBy(10));H('enterpictureinpicture',()=>togglePip());
+    H('play',()=>v.play());H('pause',()=>v.pause());H('seekbackward',()=>seekBy(-10));H('seekforward',()=>seekBy(10));H('enterpictureinpicture',()=>togglePip());H('nexttrack',()=>navFile(1));H('previoustrack',()=>navFile(-1));
   }}catch(e){}
   v.play().catch(()=>{});
 }
@@ -905,6 +911,29 @@ function onTap(e){
   }
   G.tapT=now;G.tx=x;G.ty=y;clearTimeout(G.tm);G.tm=setTimeout(()=>{G.tapT=0;toggleCtl()},300);
 }
+/* ---------- file berikutnya / sebelumnya (geser kanan = berikutnya, kiri = sebelumnya) ---------- */
+let navBusy=false;
+function navFx(dir,text){
+  const el=$('pfx');el.className='show '+(dir>0?'r':'l');el.textContent=dir>0?text+' ⏭':'⏮ '+text;
+  clearTimeout(G.fxH);G.fxH=setTimeout(()=>{el.className=''},900);
+}
+async function navFile(dir){
+  if(!curF||navBusy)return;navBusy=true;
+  try{
+    const cur=curF,same=x=>x.id===cur.id&&x.acc===cur.acc;
+    let L=shown.filter(x=>!isF(x)),i=L.findIndex(same);
+    if(i<0){navFx(dir,'Daftar file tidak tersedia');return}
+    let j=i+dir;
+    if(j>=L.length&&Object.values(nextTok).some(Boolean)){
+      await more();L=shown.filter(x=>!isF(x));i=L.findIndex(same);j=i+dir;
+      if(curF!==cur)return;
+    }
+    if(i<0||j<0||j>=L.length){navFx(dir,dir>0?'Ini file terakhir':'Ini file pertama');return}
+    const f=L[j];
+    if(Date.now()>=fileOk){closePlayer();needFile(()=>playF(f));return}
+    navFx(dir,(j+1)+'/'+L.length);playF(f);
+  }finally{navBusy=false}
+}
 const PG=$('pg');
 PG.addEventListener('pointerdown',e=>{
   try{PG.setPointerCapture(e.pointerId)}catch(x){}
@@ -924,7 +953,11 @@ PG.addEventListener('pointermove',e=>{
 const pEnd=e=>{
   if(!ptr.has(e.pointerId))return;
   const solo=ptr.size===1;ptr.delete(e.pointerId);
-  if(solo&&e.type==='pointerup'&&!G.pinch&&(G.moved||0)<12&&Date.now()-G.t0<400)onTap(e);
+  if(solo&&e.type==='pointerup'&&!G.pinch){
+    const dx=e.clientX-G.sx,dy=e.clientY-G.sy,dt=Date.now()-G.t0;
+    if((G.moved||0)<12&&dt<400)onTap(e);
+    else if(Z.s<=1.02&&Math.abs(dx)>70&&Math.abs(dx)>1.6*Math.abs(dy)&&dt<900)navFile(dx>0?1:-1);
+  }
   if(ptr.size===0)G.pinch=0;
 };
 PG.addEventListener('pointerup',pEnd);PG.addEventListener('pointercancel',pEnd);

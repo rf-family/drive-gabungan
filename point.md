@@ -236,3 +236,10 @@ Tanggal: 20 Des 2026
 - Perbaikan: prefetch paralel 3 potongan ke depan (cache >= 256 MB; cache kecil 1 potongan), dimulai bersamaan dengan potongan pertama; video preload=auto; service worker mengukur kecepatan unduh. Di pengujian tiruan 4 potongan terbaca 84 ms vs 240 ms berurutan.
 - Pemutar kini menampilkan saat buffering: kecepatan unduh vs bitrate video (mis. "unduhan 400 KB/dtk, video butuh ±1,0 MB/dtk. Koneksi lebih lambat dari bitrate video").
 - Penyebab lain di luar aplikasi: sinyal/Wi-Fi lambat, bitrate file tinggi, MP4 tanpa "faststart" (metadata di akhir file, awal putar lama), pembatasan kuota/unduhan Drive per file. Bila pesan menunjukkan unduhan jauh di bawah bitrate, penyebabnya jaringan atau pembatasan Drive, bukan aplikasi.
+
+## Update: geser untuk file berikutnya/sebelumnya (20 Des 2026)
+- Permintaan: geser ke kanan = file berikutnya, ke kiri = file sebelumnya (sesuai permintaan; arah ini kebalikan dari kebiasaan galeri, bisa dibalik dengan satu baris `navFile(dx>0?1:-1)`).
+- Berlaku di pemutar (video, audio, gambar, dan file lain). Urutan mengikuti daftar yang sedang tampil (folder atau hasil pencarian); folder dilewati; judul menampilkan posisi "(3/15)", tanda "+" bila masih ada halaman berikutnya (dimuat otomatis saat sampai ujung).
+- Syarat geser: >70 px, dominan horizontal, <0,9 dtk, tidak sedang diperbesar (saat zoom, geser = menggeser gambar). Tombol ‹ › di bilah atas dan tombol Next/Previous di notifikasi media sebagai alternatif.
+- Di ujung daftar muncul "Ini file terakhir/pertama". Bila sandi file sudah kedaluwarsa, pemutar ditutup lalu diminta sandi file. Pindah file tidak menambah entri tombol Kembali. File dari riwayat (di luar daftar) tidak bisa digeser.
+- File non-media kini tampil dengan ikon di area pemutar supaya tetap bisa digeser.

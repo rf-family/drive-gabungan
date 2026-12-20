@@ -166,3 +166,10 @@ Tanggal: 20 Des 2026
 - Catatan: assetlinks hanya dipakai Android bila terlayani di https://rf-family.github.io/.well-known/assetlinks.json (repo `rf-family.github.io`). Di repo proyek ini ia terlayani di /drive-gabungan/..., jadi tidak dipakai untuk verifikasi TWA.
 - Workflow Jekyll kemungkinan tidak perlu (situs statis murni); kandidat PR: hapus atau ganti.
 - Opsi agar Claude bisa membuat PR sendiri: beri akses tulis (misal fine-grained token terbatas ke repo ini) di lingkungan yang mengizinkan, atau pakai Claude Code/GitHub app. Jangan tempel token di chat biasa.
+
+## Build APK di GitHub (20 Des 2026)
+- Keystore lama dari PWABuilder (alias my-key-alias) dipakai; sidik jari SHA-256 15:8B:6D:15:...:AE:8B cocok dengan assetlinks.json. Sandi dan keystore disimpan di GitHub Secrets repo drive-gabungan (ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), tidak ada di kode.
+- PR #2: hapus workflow Jekyll. PR #3: workflow `Build APK (TWA)` (Bubblewrap, package io.github.xdrive, twa/twa-manifest.json). Setelah PR #3 di-merge: Actions > Build APK (TWA) > Run workflow; hasil di Releases (xdrive.apk) dan artefak.
+- Repo baru `rf-family.github.io` dibuat (akun pengguna rf-family) berisi .nojekyll, .well-known/assetlinks.json, index.html; Pages aktif dari main. Cek: https://rf-family.github.io/.well-known/assetlinks.json harus tampil JSON.
+- Workflow belum diuji; build pertama mungkin perlu perbaikan. versionCode = 100 + nomor run (harus lebih besar dari APK terpasang agar bisa update).
+- Keamanan: token classic dengan scope sangat luas sudah dibagikan di chat; WAJIB di-revoke. Keystore juga sudah dikirim di chat.

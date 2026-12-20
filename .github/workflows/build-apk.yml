@@ -19,7 +19,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: Siapkan Android SDK (bawaan runner)
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
 
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +53,7 @@ jobs:
 
       - name: Bangun proyek Android
         working-directory: twa
-        run: yes | bubblewrap update --skipVersionUpgrade
+        run: bubblewrap update --skipVersionUpgrade < <(yes)
 
       - name: Bangun APK bertanda tangan
         working-directory: twa

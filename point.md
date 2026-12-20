@@ -175,3 +175,8 @@ Tanggal: 20 Des 2026
 - Pilihan tampilan/urutan diingat di browser (localStorage `dg_pref`).
 - Diuji dengan simulasi (jsdom): semua kombinasi urutan, 4 tampilan, escape nama file. Belum diuji di HP.
 - PR: branch `tampilan-dan-urutan`.
+
+## Perbaikan build APK #1 (20 Des 2026)
+- Log run pertama: gagal di langkah `android-actions/setup-android@v3` ("Failed to find package 'tools'" saat `sdkmanager tools`); Bubblewrap belum sempat jalan. Langkah setelahnya belum teruji.
+- Perbaikan: langkah itu dihapus; pakai Android SDK bawaan runner (ANDROID_HOME), terima lisensi, pasang platform android-35/36 dan build-tools 35.0.0/36.0.0 lewat sdkmanager. `yes | bubblewrap update` diganti `< <(yes)` agar tidak gagal karena SIGPIPE/pipefail.
+- Cara lihat log: Actions > run yang gagal > ikon ⚙ > Download log archive.

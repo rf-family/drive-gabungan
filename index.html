@@ -164,6 +164,12 @@ input,select{font-size:16px}
 #pph .big{font-size:72px}#pph .big svg{width:84px;height:84px;fill:#c4c7d4}
 #pw.doc #pc{display:none}
 #pst{position:absolute;left:8px;top:8px;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-width:calc(100% - 16px);display:none;pointer-events:none;z-index:3}
+#pmn{position:absolute;right:8px;bottom:92px;width:min(310px,calc(100% - 16px));background:rgba(20,22,30,.95);border:1px solid #333;border-radius:14px;padding:12px;display:none;flex-direction:column;gap:12px;z-index:4;max-height:62%;overflow:auto;font-size:13px}
+#pmn.open{display:flex}#pw.hide #pmn{display:none}
+#pmn .mr{display:flex;flex-direction:column;gap:6px}#pmn label.mr{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+.mch{display:flex;flex-wrap:wrap;gap:6px}.mch button{padding:6px 11px;font-size:13px;border-radius:99px}.mch button.on{background:#fff;color:#000}
+#pres{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 12px;border-radius:99px;background:rgba(0,0,0,.75);font-size:13px;z-index:3;white-space:nowrap}
+#pres button{padding:5px 10px;font-size:12px;border-radius:99px}
 </style>
 </head>
 <body>
@@ -221,7 +227,7 @@ input,select{font-size:16px}
   <button class="btn" onclick="clearMedia(true)">🗑 Hapus cache video</button>
   <label class="chk"><input id="mclk" type="checkbox" onchange="setClk(this.checked)"> Hapus cache saat aplikasi dikunci</label>
   <button class="btn" onclick="sheet('pwsheet')">🔑 Ganti sandi aplikasi / sandi file</button>
-  <button class="btn" onclick="clearHist(true)">🕘 Hapus riwayat terakhir dibuka</button>
+  <button class="btn" onclick="clearHist(true)">🕘 Hapus riwayat dan posisi putar</button>
   <div class="mut">Aplikasi terkunci otomatis setelah 1 menit di latar belakang. Sandi file diminta lagi setiap 5 menit.</div>
   <button class="btn" onclick="resetAll()" style="color:var(--err)">Hapus semua data & atur ulang sandi</button>
 </div>
@@ -287,13 +293,21 @@ input,select{font-size:16px}
     <div id="pg"></div>
     <div id="pfx"></div>
     <pre id="pst"></pre>
+    <div id="pres"><span id="prt"></span><button onclick="resFromStart()">Dari awal</button></div>
+    <div id="pmn">
+      <div class="mr"><span>Kecepatan putar</span><div class="mch" id="mspd"></div></div>
+      <div class="mr"><span id="mslt">Timer tidur</span><div class="mch" id="mslp"></div></div>
+      <label class="mr"><span>Putar otomatis video berikutnya</span><input type="checkbox" id="mauto" onchange="setAuto(this.checked)"></label>
+      <label class="mr"><span>Ulangi file ini</span><input type="checkbox" id="mloop" onchange="setLoop(this.checked)"></label>
+      <label class="mr"><span>Lanjutkan dari posisi terakhir</span><input type="checkbox" id="mres" onchange="setRes(this.checked)"></label>
+    </div>
     <div id="pc">
       <div class="r1 vo"><span id="pcur">0:00</span><input id="psk" type="range" min="0" max="1000" value="0" step="1" aria-label="Posisi"><span id="pdur">0:00</span></div>
       <div class="r2">
         <button class="vo" onclick="seekBy(-10)" aria-label="Mundur 10 detik">⏪ 10</button><button id="pp" class="vo" onclick="ppToggle()" aria-label="Putar atau jeda">▶</button><button class="vo" onclick="seekBy(10)" aria-label="Maju 10 detik">10 ⏩</button>
         <span class="sp"></span>
         <button onclick="zBtn(1/1.5)" aria-label="Perkecil">－</button><button onclick="zBtn(1.5)" aria-label="Perbesar">＋</button>
-        <button class="vo" onclick="toggleStats()" aria-label="Info pemutaran">ⓘ</button><button id="pip" class="vo" onclick="togglePip()" aria-label="Mengambang di atas aplikasi lain" style="display:none">⧉</button><button id="pfs" onclick="toggleFS()" aria-label="Layar penuh">⛶</button>
+        <button id="psp" class="vo" onclick="cycleSpeed()" aria-label="Kecepatan putar">1×</button><button id="pmb" class="vo" onclick="toggleMenu()" aria-label="Pengaturan putar">⋯</button><button class="vo" onclick="toggleStats()" aria-label="Info pemutaran">ⓘ</button><button id="pip" class="vo" onclick="togglePip()" aria-label="Mengambang di atas aplikasi lain" style="display:none">⧉</button><button id="pfs" onclick="toggleFS()" aria-label="Layar penuh">⛶</button>
       </div>
     </div>
   </div>
@@ -310,10 +324,10 @@ let accounts=[],files=[],shown=[],client=null,key=null,fileOk=0,hiddenAt=0,flt='
 let view='grid',sk='name',sd='asc';const ff=true;
 const TABS=[['home','Beranda'],['star','Berbintang'],['shared','Dibagikan'],['files','Drive Saya']];
 const ST={home:{k:'mod',d:'desc'},star:{k:'mod',d:'desc'},shared:{k:'mod',d:'desc'},files:{k:'name',d:'asc'}};
-let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true,mc=1073741824,clk=false;
+let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true,mc=1073741824,clk=false,sp=1,autoNext=false,resOn=true,loopOn=false,sleepAt=0,pos={},pendingResume=0,lastPos=0,posT=0;
 const SK={mod:{l:'Diubah',api:'modifiedTime',v:f=>+new Date(f.modifiedTime)||0,d:'desc'},cre:{l:'Dibuat',api:'createdTime',v:f=>+new Date(f.createdTime)||0,d:'desc'},name:{l:'Nama',api:'name_natural',v:f=>f.name||'',d:'asc'},size:{l:'Ukuran',api:'quotaBytesUsed',v:f=>+f.quotaBytesUsed||+f.size||0,d:'desc'},type:{l:'Tipe',api:'',v:f=>f.mimeType||'',d:'asc'},acc:{l:'Akun',api:'',v:f=>f.acc||'',d:'asc'}};
 const VIEWS=[['list','☰','Daftar'],['compact','≡','Ringkas'],['grid','▦','Kisi'],['det','▤','Detail']];
-try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;if([0,268435456,536870912,1073741824,2147483648].includes(P.mc))mc=P.mc;clk=!!P.clk;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
+try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;if([0,268435456,536870912,1073741824,2147483648].includes(P.mc))mc=P.mc;clk=!!P.clk;if([.5,.75,1,1.25,1.5,2].includes(P.sp))sp=P.sp;autoNext=!!P.an;resOn=P.rs!==false;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
 function useTabSort(){sk=ST[tab].k;sd=ST[tab].d}useTabSort();
 const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>';
 
@@ -370,21 +384,22 @@ async function submitLock(){
 async function enterApp(){
   $('lock').style.display='none';$('app').style.display='block';
   ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');
-  await restore();await restoreSess();await restoreHist();$('dlopt').checked=dlOn;$('mcl').value=String(mc);$('mclk').checked=clk;mcPurge();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
+  await restore();await restoreSess();await restoreHist();await restorePos();$('dlopt').checked=dlOn;$('mcl').value=String(mc);$('mclk').checked=clk;mcPurge();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
   if(sbSess)await cloudSync(false);else if(valid().length)load();
 }
 function lock(){
+  if(curF)posSave();flushPos();clearTimeout(posT);curF=null;
   if(clk)clearMedia();
-  key=null;fileOk=0;accounts=[];files=[];shown=[];hist=[];nextTok={};fpCb=null;
+  key=null;fileOk=0;accounts=[];files=[];shown=[];hist=[];pos={};nextTok={};fpCb=null;
   closePlayer();navReset();sbSess=null;cloudSet.clear();tab='files';path=[];useTabSort();closeSheets();$('list').innerHTML='';drawAccounts();showLock();
 }
 function resetAll(){
   if(!confirm('Hapus semua data aplikasi (akun tersambung dan sandi)? Anda perlu membuat sandi baru dan menyambungkan akun lagi.'))return;
-  ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs','dg_hist'].forEach(k=>localStorage.removeItem(k));
-  clearMedia();sbSess=null;cloudSet.clear();hist=[];key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
+  ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs','dg_hist','dg_pos'].forEach(k=>localStorage.removeItem(k));
+  clearMedia();sbSess=null;cloudSet.clear();hist=[];pos={};key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)hiddenAt=Date.now();
+  if(document.hidden){hiddenAt=Date.now();posSave();flushPos()}
   else if(key&&hiddenAt&&Date.now()-hiddenAt>LOCK_MS){
     if(document.pictureInPictureElement||($('pl').style.display==='flex'&&!$('pv').paused)){hiddenAt=0;return}
     lock();
@@ -410,11 +425,28 @@ async function clearMedia(ask){
 }
 async function setMc(v){mc=v;savePref();const u=await mcUsage();if(v===0||u.n>v)await clearMedia();refreshMc()}
 function setClk(on){clk=!!on;savePref()}
+/* ---------- lanjut dari posisi terakhir (terenkripsi) ---------- */
+const posKey=f=>f.acc+'|'+f.id,isMediaF=f=>{const m=(f&&f.mimeType)||'';return m.startsWith('video/')||m.startsWith('audio/')};
+async function flushPos(){if(!key)return;const k=key,p=JSON.stringify(pos);try{localStorage.setItem('dg_pos',await seal(k,p))}catch(e){}}
+function schedFlush(){clearTimeout(posT);posT=setTimeout(flushPos,3000)}
+async function restorePos(){try{const d=localStorage.getItem('dg_pos');const o=d?JSON.parse(await unseal(key,d)):{};pos=o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){pos={}}}
+function setPos(f,t,d){
+  if(!f||!isMediaF(f))return;const k=posKey(f);
+  if(d&&isFinite(d)&&t>d-15){delete pos[k];schedFlush();return}
+  if(!(t>10))return;
+  pos[k]=[Math.floor(t),isFinite(d)?Math.floor(d):0,Date.now()];
+  const ks=Object.keys(pos);if(ks.length>300){ks.sort((a,b)=>pos[a][2]-pos[b][2]);ks.slice(0,ks.length-300).forEach(x=>delete pos[x])}
+  schedFlush();
+}
+function posSave(){if(curF&&isMediaF(curF)&&!V.ended)setPos(curF,V.currentTime,V.duration)}
+function getPos(f){const e=pos[posKey(f)];return e?{t:e[0],d:e[1],u:e[2]}:null}
+function resShow(t){$('prt').textContent='Dilanjutkan dari '+fmtT(t);$('pres').style.display='flex';clearTimeout(G.resT);G.resT=setTimeout(()=>{$('pres').style.display='none'},7000)}
+function resFromStart(){V.currentTime=0;$('pres').style.display='none';if(curF){delete pos[posKey(curF)];schedFlush()}}
 /* ---------- ganti sandi ---------- */
 function pmsg(t){$('pwmsg').textContent=t||''}
 async function sealAll(k){
   return{dg_data:await seal(k,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota})))),
-    dg_sbs:sbSess?await seal(k,JSON.stringify(sbSess)):null,dg_hist:await seal(k,JSON.stringify(hist))};
+    dg_sbs:sbSess?await seal(k,JSON.stringify(sbSess)):null,dg_hist:await seal(k,JSON.stringify(hist)),dg_pos:await seal(k,JSON.stringify(pos))};
 }
 async function changeAppPw(){
   const o=$('po').value,a=$('pn1').value,b=$('pn2').value;pmsg('');
@@ -451,13 +483,13 @@ function addHist(f){
   hist=[{id:f.id,name:f.name,mimeType:f.mimeType,size:f.size,acc:f.acc,modifiedTime:f.modifiedTime,t:Date.now()}].concat(hist.filter(x=>!(x.id===f.id&&x.acc===f.acc))).slice(0,30);
   saveHist();drawHist();
 }
-function clearHist(ask){if(ask&&!confirm('Hapus riwayat terakhir dibuka?'))return;hist=[];saveHist();drawHist()}
+function clearHist(ask){if(ask&&!confirm('Hapus riwayat terakhir dibuka dan posisi putar tersimpan?'))return;hist=[];pos={};saveHist();flushPos();drawHist()}
 const ago=t=>{const m=Math.floor((Date.now()-t)/60000);if(m<1)return'baru saja';if(m<60)return m+' mnt lalu';const h=Math.floor(m/60);if(h<24)return h+' jam lalu';const d=Math.floor(h/24);return d<30?d+' hari lalu':new Date(t).toLocaleDateString('id-ID')};
 function drawHist(){
   const el=$('hist'),on=tab==='home'&&!path.length&&!$('q').value.trim()&&!flt&&hist.length;
   if(!on){el.innerHTML='';return}
   el.innerHTML='<div class="hh"><b>Terakhir dibuka</b><button class="chip" onclick="clearHist(true)">Hapus</button></div>'+
-    hist.slice(0,8).map((f,i)=>`<div class="fi" onclick="openHist(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><span>${ago(f.t)}</span></div></div></div>`).join('');
+    hist.slice(0,8).map((f,i)=>`<div class="fi" onclick="openHist(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><span>${ago(f.t)}</span>${(()=>{const e=getPos(f);return e&&e.d?'<span>•</span><span>'+Math.round(e.t/e.d*100)+'%</span>':''})()}</div></div></div>`).join('');
 }
 function openHist(i){const f=hist[i];if(f)needFile(()=>playF(f))}
 
@@ -571,7 +603,7 @@ function drawChips(){
   drawToolbar();
 }
 function setF(i){flt=CH[i][0];drawChips();load()}
-function savePref(){ST[tab]={k:sk,d:sd};try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn,mc,clk}))}catch(e){}}
+function savePref(){ST[tab]={k:sk,d:sd};try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn,mc,clk,sp,an:autoNext,rs:resOn}))}catch(e){}}
 function dirLabel(){const a=sd==='asc';if(sk==='mod'||sk==='cre')return a?'⬆ Terlama':'⬇ Terbaru';if(sk==='size')return a?'⬆ Terkecil':'⬇ Terbesar';return a?'⬆ A → Z':'⬇ Z → A'}
 function drawToolbar(){
   $('sk').innerHTML=Object.keys(SK).map(k=>`<option value="${k}"${k===sk?' selected':''}>Urut: ${SK[k].l}</option>`).join('');
@@ -729,6 +761,7 @@ function render(){
 
 /* ---------- pemutar ---------- */
 function stopMedia(){
+  posSave();pendingResume=0;$('pres').style.display='none';$('pmn').classList.remove('open');
   pid++;if(ctl){ctl.abort();ctl=null}
   const v=$('pv');v.pause();v.removeAttribute('src');v.load();
   if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
@@ -747,7 +780,7 @@ function kbLock(on){
 }
 function closePlayer(fromPop){
   try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(document.pictureInPictureElement)document.exitPictureInPicture().catch(()=>{})}catch(e){}
-  stopMedia();curF=null;$('pl').style.display='none';kbLock(false);
+  stopMedia();curF=null;sleepAt=0;drawMenu();$('pl').style.display='none';kbLock(false);
   if(!fromPop&&hstack[hstack.length-1]==='p'){hstack.pop();skipPop++;try{history.back()}catch(e){skipPop--}}
 }
 const isAppMode=()=>document.documentElement.classList.contains('app');
@@ -774,6 +807,7 @@ async function playF(f){
   if(!sw){$('pm').textContent='Browser tidak mendukung streaming. Pakai "Putar via unduh".';return}
   if(!sw.controller){$('pm').textContent='Menyiapkan streaming…';try{await sw.ready}catch(e){}if(my!==pid)return}
   if(!sw.controller){$('pm').textContent='Streaming aktif setelah aplikasi dimuat ulang sekali. Tutup dan buka lagi aplikasinya, lalu putar lagi.';return}
+  pendingResume=(resOn&&getPos(f)&&getPos(f).t)||0;v.defaultPlaybackRate=sp;v.playbackRate=sp;v.loop=loopOn;
   v.src='_stream/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&m='+encodeURIComponent(f.mimeType)+'&c='+mc;
   $('pm').textContent='Memuat…';showCtl();
   try{if('mediaSession' in navigator){
@@ -915,6 +949,41 @@ function toggleStats(){
   if(el.style.display==='block'){el.style.display='none';return}
   G2={};el.style.display='block';statsTick();stT=setInterval(statsTick,1000);showCtl();
 }
+/* ---------- kecepatan, timer tidur, putar otomatis, ulang ---------- */
+const SPEEDS=[.5,.75,1,1.25,1.5,2],SLEEPS=[[0,'Mati'],[15,'15 mnt'],[30,'30 mnt'],[60,'60 mnt'],[-1,'Akhir file']];
+function applySpeed(){V.defaultPlaybackRate=sp;V.playbackRate=sp;$('psp').textContent=(sp+'').replace('.',',')+'×'}
+function setSpeed(x){sp=x;applySpeed();savePref();drawMenu()}
+function cycleSpeed(){setSpeed(SPEEDS[(SPEEDS.indexOf(sp)+1)%SPEEDS.length]);showCtl()}
+function setAuto(on){autoNext=!!on;savePref()}
+function setLoop(on){loopOn=!!on;V.loop=loopOn}
+function setRes(on){resOn=!!on;savePref()}
+function setSleep(m){sleepAt=m>0?Date.now()+m*60000:m;drawMenu()}
+function sleepLeft(){return sleepAt>0?Math.max(0,Math.ceil((sleepAt-Date.now())/1000)):0}
+function drawMenu(){
+  $('mspd').innerHTML=SPEEDS.map(x=>`<button class="${x===sp?'on':''}" onclick="setSpeed(${x})">${(x+'').replace('.',',')}×</button>`).join('');
+  const act=sleepAt===-1?-1:sleepAt>0?(SLEEPS.slice(1,4).find(a=>sleepAt-Date.now()<=a[0]*60000+1500)||[0])[0]:0;
+  $('mslp').innerHTML=SLEEPS.map(a=>`<button class="${a[0]===act?'on':''}" onclick="setSleep(${a[0]})">${a[1]}</button>`).join('');
+  $('mslt').textContent='Timer tidur'+(sleepAt>0?' · sisa '+fmtT(sleepLeft()):sleepAt===-1?' · jeda di akhir file':'');
+  $('mauto').checked=autoNext;$('mloop').checked=loopOn;$('mres').checked=resOn;$('pmb').textContent=sleepAt?'⋯⏲':'⋯';
+}
+function toggleMenu(){const m=$('pmn');m.classList.toggle('open');if(m.classList.contains('open')){drawMenu();showCtl(true)}else showCtl()}
+setInterval(()=>{
+  if(sleepAt>0){
+    if(Date.now()>=sleepAt){sleepAt=0;V.pause();$('pm').textContent='Timer tidur: video dijeda.';drawMenu()}
+    else if($('pmn').classList.contains('open'))$('mslt').textContent='Timer tidur · sisa '+fmtT(sleepLeft());
+  }
+},1000);
+V.addEventListener('loadedmetadata',()=>{
+  applySpeed();V.loop=loopOn;
+  if(pendingResume){const t=pendingResume;pendingResume=0;V.currentTime=Math.max(0,t-3);resShow(t)}
+});
+V.addEventListener('timeupdate',()=>{if(curF&&!V.seeking&&Date.now()-lastPos>5000){lastPos=Date.now();posSave()}});
+V.addEventListener('pause',()=>{if(!V.ended)posSave()});
+V.addEventListener('ended',()=>{
+  if(curF){delete pos[posKey(curF)];schedFlush()}
+  if(sleepAt===-1){sleepAt=0;drawMenu();$('pm').textContent='Timer tidur: selesai, tidak lanjut ke video berikutnya.';return}
+  if(autoNext&&!loopOn)navFile(1,true,true);
+});
 /* zoom: cubit dua jari, tombol ＋/－, ketuk 2x di tengah; geser satu jari saat diperbesar */
 const zt=()=>$('pimg').style.display==='block'?$('pimg'):V;
 function zApply(){const t=zt();t.style.transform=Z.s===1?'':'translate('+Z.x+'px,'+Z.y+'px) scale('+Z.s+')';t.style.willChange=Z.s===1?'':'transform'}
@@ -931,6 +1000,7 @@ function fx(side,sec){
   seekBy(sec);G.seekSide=side;G.seekT=now;
 }
 function onTap(e){
+  if($('pmn').classList.contains('open')){$('pmn').classList.remove('open');return}
   const now=Date.now(),[x,y]=wxy(e),W=$('pw').clientWidth||1,vid=!$('pw').classList.contains('img'),side=x<W*.4?-1:x>W*.6?1:0;
   if(vid&&side&&G.seekSide===side&&now-G.seekT<700){clearTimeout(G.tm);G.tapT=0;fx(side,side*10);return}
   if(G.tapT&&now-G.tapT<300&&Math.hypot(x-G.tx,y-G.ty)<70){
@@ -947,20 +1017,21 @@ function navFx(dir,text){
   const el=$('pfx');el.className='show '+(dir>0?'r':'l');el.textContent=dir>0?text+' ⏭':'⏮ '+text;
   clearTimeout(G.fxH);G.fxH=setTimeout(()=>{el.className=''},900);
 }
-async function navFile(dir){
+async function navFile(dir,mediaOnly,auto){
   if(!curF||navBusy)return;navBusy=true;
   try{
-    const cur=curF,same=x=>x.id===cur.id&&x.acc===cur.acc;
+    const cur=curF,same=x=>x.id===cur.id&&x.acc===cur.acc,okf=x=>!isF(x)&&(!mediaOnly||isMediaF(x));
     let L=shown.filter(x=>!isF(x)),i=L.findIndex(same);
     if(i<0){navFx(dir,'Daftar file tidak tersedia');return}
-    let j=i+dir;
-    if(j>=L.length&&Object.values(nextTok).some(Boolean)){
-      await more();L=shown.filter(x=>!isF(x));i=L.findIndex(same);j=i+dir;
+    const find=()=>{let j=i+dir;while(j>=0&&j<L.length&&!okf(L[j]))j+=dir;return j};
+    let j=find();
+    if((j<0||j>=L.length)&&dir>0&&Object.values(nextTok).some(Boolean)){
+      await more();L=shown.filter(x=>!isF(x));i=L.findIndex(same);j=i<0?-1:find();
       if(curF!==cur)return;
     }
-    if(i<0||j<0||j>=L.length){navFx(dir,dir>0?'Ini file terakhir':'Ini file pertama');return}
+    if(i<0||j<0||j>=L.length){navFx(dir,mediaOnly?'Tidak ada video berikutnya':dir>0?'Ini file terakhir':'Ini file pertama');return}
     const f=L[j];
-    if(Date.now()>=fileOk){closePlayer();needFile(()=>playF(f));return}
+    if(!auto&&Date.now()>=fileOk){closePlayer();needFile(()=>playF(f));return}
     navFx(dir,(j+1)+'/'+L.length);playF(f);
   }finally{navBusy=false}
 }

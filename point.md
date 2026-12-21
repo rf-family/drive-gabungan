@@ -254,3 +254,10 @@ Tanggal: 20 Des 2026
 ## Update: arah geser dibalik (20 Des 2026)
 - Permintaan: balik bagian geser. Sekarang: geser ke KIRI = file berikutnya, geser ke KANAN = file sebelumnya (kebiasaan galeri HP). Sebelumnya kebalikannya.
 - Perubahan satu baris di pemutar (`navFile(dx<0?1:-1)`); aturan lain tetap (>70 px, dominan horizontal, tidak saat zoom, folder dilewati). Tombol ‹ › tidak berubah. Tes diperbarui dan lulus.
+
+## Update: lanjut posisi terakhir + kecepatan/timer/otomatis/ulang (20 Des 2026)
+- Permintaan: kerjakan saran 1 dan 2.
+- Lanjut dari posisi terakhir: posisi tiap video/audio disimpan (per akun+file) tiap 5 dtk, saat jeda, pindah file, tutup, dan sebelum dikunci. Disimpan terenkripsi (kunci sandi aplikasi), ikut dienkripsi ulang saat ganti sandi, dihapus oleh "Hapus riwayat dan posisi putar" / Atur ulang / dibuang dari memori saat dikunci. Maks. 300 entri. Tidak disimpan bila <10 dtk atau <15 dtk dari akhir (dianggap selesai). Saat dibuka lagi: mulai 3 dtk sebelum posisi, muncul "Dilanjutkan dari 2:05" + tombol "Dari awal". Opsi bisa dimatikan di menu ⋯. Riwayat di Beranda menampilkan persen ditonton.
+- Kecepatan putar 0,5/0,75/1/1,25/1,5/2x: tombol cepat "1×" (berputar) + menu ⋯; tersimpan dan diterapkan ke file berikutnya.
+- Menu ⋯ di pemutar: kecepatan, timer tidur (15/30/60 mnt atau jeda di akhir file; tetap berjalan saat lanjut ke file lain, batal saat pemutar ditutup; ikon ⏲ di tombol), putar otomatis video/audio berikutnya (tersimpan, default mati; melewati gambar/PDF/folder; tidak meminta sandi file saat otomatis; berhenti di akhir daftar), ulangi file ini (sesi saja), lanjutkan dari posisi terakhir.
+- Diuji (jsdom): 44+ skenario baru. Belum di HP.

@@ -250,3 +250,7 @@ Tanggal: 20 Des 2026
 - Optimasi kecil: will-change:transform hanya saat zoom (sebelumnya selalu aktif, bisa memaksa komposisi GPU saat tanpa zoom), pembaruan DOM progres hanya saat kontrol terlihat.
 - Langkah uji mandiri: (1) buka ⓘ saat patah-patah dan lihat kesimpulan; (2) coba cache video "Mati" di Pengaturan (menguji pengaruh cache/prefetch); (3) coba "Putar via unduh" (file penuh di perangkat): mulus = penyebab jaringan; tetap patah = penyebab pemrosesan video di perangkat (resolusi/codec/fps tinggi, hemat daya).
 - Dugaan kuat untuk file rekaman layar (Screenrecorder, 400 MB-1,3 GB): bitrate tinggi dan frame rate variabel; beberapa HP kesulitan di WebView/Chrome meski mulus di pemutar bawaan.
+
+## Update: arah geser dibalik (20 Des 2026)
+- Permintaan: balik bagian geser. Sekarang: geser ke KIRI = file berikutnya, geser ke KANAN = file sebelumnya (kebiasaan galeri HP). Sebelumnya kebalikannya.
+- Perubahan satu baris di pemutar (`navFile(dx<0?1:-1)`); aturan lain tetap (>70 px, dominan horizontal, tidak saat zoom, folder dilewati). Tombol ‹ › tidak berubah. Tes diperbarui dan lulus.

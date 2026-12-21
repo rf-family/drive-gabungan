@@ -73,8 +73,8 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > signing.keystore
           CODE=$((100 + ${{ github.run_number }}))
-          jq --argjson c "$CODE" --arg n "1.0.${{ github.run_number }}" \
-            '.appVersionCode=$c | .appVersionName=$n' twa-manifest.json > t.json
+          jq --argjson c "$CODE" --arg n "1.0.${{ github.run_number }}" --arg u "/drive-gabungan/?apk=${{ github.run_number }}" \
+            '.appVersionCode=$c | .appVersionName=$n | .startUrl=$u' twa-manifest.json > t.json
           mv t.json twa-manifest.json
 
       - name: Bangun proyek Android

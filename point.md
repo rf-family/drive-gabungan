@@ -254,3 +254,13 @@ Tanggal: 20 Des 2026
 ## Update: arah geser dibalik (20 Des 2026)
 - Permintaan: balik bagian geser. Sekarang: geser ke KIRI = file berikutnya, geser ke KANAN = file sebelumnya (kebiasaan galeri HP). Sebelumnya kebalikannya.
 - Perubahan satu baris di pemutar (`navFile(dx<0?1:-1)`); aturan lain tetap (>70 px, dominan horizontal, tidak saat zoom, folder dilewati). Tombol ‹ › tidak berubah. Tes diperbarui dan lulus.
+
+## Saran fitur selanjutnya (20 Des 2026)
+Prioritas (nilai tinggi, usaha kecil-sedang):
+1. Lanjutkan dari posisi terakhir ditonton (per file, tersimpan terenkripsi; bisa ikut sinkron Supabase).
+2. Kecepatan putar (0,5x-2x), ulang/putar otomatis file berikutnya, timer tidur.
+3. Gestur kecerahan (geser vertikal kiri) dan volume (kanan) di pemutar.
+4. Layar "Penyimpanan": file terbesar per akun, urut ukuran, deteksi duplikat antar akun (hanya baca).
+5. Buka kunci dengan sidik jari/wajah (WebAuthn) dan pengaturan waktu kunci otomatis.
+Berikutnya: sematkan file untuk offline (simpan utuh di cache), pilih banyak file + unduh berurutan, favorit lokal, sinkron riwayat/posisi/pengaturan lewat Supabase, subtitle (.srt/.vtt dari folder yang sama), pemberitahuan versi baru APK.
+Catatan: akses saat ini hanya-baca (drive.readonly). Ganti nama/pindah/hapus/unggah butuh izin lebih luas dan risiko lebih tinggi; sebaiknya ditunda atau dibuat opsional.

@@ -261,3 +261,18 @@ Tanggal: 20 Des 2026
 - Kecepatan putar 0,5/0,75/1/1,25/1,5/2x: tombol cepat "1×" (berputar) + menu ⋯; tersimpan dan diterapkan ke file berikutnya.
 - Menu ⋯ di pemutar: kecepatan, timer tidur (15/30/60 mnt atau jeda di akhir file; tetap berjalan saat lanjut ke file lain, batal saat pemutar ditutup; ikon ⏲ di tombol), putar otomatis video/audio berikutnya (tersimpan, default mati; melewati gambar/PDF/folder; tidak meminta sandi file saat otomatis; berhenti di akhir daftar), ulangi file ini (sesi saja), lanjutkan dari posisi terakhir.
 - Diuji (jsdom): 44+ skenario baru. Belum di HP.
+
+## Update: saran 3, 4, 5 (20 Des 2026)
+### 3. Kecerahan dan volume (gestur)
+- Geser vertikal di pemutar: separuh kiri = kecerahan, separuh kanan = volume (atas = naik). Indikator ☀/🔊 dengan persen. Zona mati 14 px, lalu seluruh gerakan dihitung.
+- Kecerahan = peredupan perangkat lunak (lapisan hitam, 15%-100%); aplikasi web tidak bisa mengatur lampu layar. Direset saat pemutar ditutup. Volume = V.volume (relatif terhadap volume sistem), tersimpan di preferensi.
+- Gambar: hanya kecerahan. Saat diperbesar, geser vertikal menggeser gambar. Tidak mengganggu geser horizontal (pindah file), ketuk 2x, cubit.
+### 4. Layar Penyimpanan (👤 > 📊 Penyimpanan)
+- Memindai file milik akun (q: 'me' in owners, bukan folder, tidak di sampah) urut quotaBytesUsed menurun, berhenti saat di bawah ambang (≥1 / ≥10 / ≥100 MB, bawaan 10 MB), maks. 40 halaman x 1000 per akun. Hanya baca.
+- Tab Terbesar (100 teratas, total) dan Duplikat (checksum MD5 + ukuran sama, lintas akun; urut hemat terbesar, total ±hemat). File tanpa MD5 tidak dikelompokkan. Ketuk baris untuk memutar/membuka. Ada tombol Batal, filter akun, dan pesan galat per akun.
+### 5. Kunci otomatis + buka dengan sidik jari / kunci layar
+- Pengaturan: kunci otomatis setelah di latar belakang 30 dtk / 1 mnt (bawaan) / 5 mnt / 15 mnt / 1 jam.
+- Buka cepat memakai WebAuthn (passkey platform, userVerification wajib, rp.id = domain). Kunci aplikasi (AES) dibungkus kunci AES yang tidak bisa diekspor di IndexedDB; dibuka hanya setelah verifikasi perangkat berhasil. Sandi tetap bisa dipakai. Layar kunci: tombol 👆, dan otomatis menawarkan saat terkunci ssendiri (bukan saat tombol 🔒 ditekan).
+- Dibungkus ulang otomatis saat ganti sandi; dihapus saat dimatikan atau Atur ulang data. kdf kini menghasilkan kunci yang bisa diekspor (hanya di memori JS) agar bisa dibungkus.
+- Catatan keamanan: ini gerbang perangkat lunak berbasis kunci layar Android (bukan pengikatan perangkat keras/PRF). Saat aktif, kunci aplikasi tersimpan di perangkat dalam bentuk terbungkus. Passkey bisa tersimpan di pengelola sandi Google; bila perangkat tanpa sidik jari, bisa meminta PIN/pola. Belum diuji di HP; bila tidak didukung, tombol memberi pesan dan sandi tetap bekerja.
+- Diuji (jsdom + WebAuthn/IndexedDB tiruan): semua gestur, pemindaian, alur biometrik.

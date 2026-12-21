@@ -82,6 +82,15 @@ Di client yang sama, **Authorized JavaScript origins** harus berisi `https://rf-
 
 > Sandi akun cloud berbeda dengan sandi aplikasi (kunci layar). Sandi aplikasi tetap melindungi data di perangkat.
 
+## Bagian H (opsional). Sinkron riwayat, posisi putar, favorit
+
+Fitur ini memakai tabel `user_sync` (ada di `supabase/schema.sql`). Jika Anda sudah menjalankan `schema.sql` sebelumnya, jalankan lagi seluruh isinya (aman diulang) atau hanya bagian `user_sync`.
+
+- Setelah masuk akun cloud, aplikasi menyinkronkan otomatis (saat dibuka, sekitar 8 detik setelah ada perubahan, dan tiap 5 menit). Tombol manual: 👤 > ☁️ Akun Cloud > 🔁 Sinkronkan riwayat, posisi, favorit.
+- Yang disinkronkan: riwayat terakhir dibuka, posisi putar, favorit, dan beberapa pengaturan (tampilan, kecepatan, putar otomatis, ukuran subtitle). Yang paling baru menang.
+- Aturan keamanan (RLS): setiap pengguna hanya bisa membaca dan menulis barisnya sendiri.
+- Privasi: isi disimpan sebagai JSON biasa (nama file dan posisi putar) di proyek Supabase Anda. Token Google tidak ikut. Tidak ada enkripsi tambahan di sisi server selain bawaan Supabase.
+
 ## Pemecahan masalah
 
 | Pesan / gejala | Penyebab dan solusi |
@@ -93,6 +102,7 @@ Di client yang sama, **Authorized JavaScript origins** harus berisi `https://rf-
 | `Secret belum lengkap...` | Salah satu dari tiga secret (Bagian F) belum diisi atau salah nama. Setelah menambah secret, tidak perlu deploy ulang. |
 | `permission denied for table google_accounts` | `schema.sql` belum dijalankan penuh (baris `grant ... to service_role`). Jalankan lagi. |
 | `Google tidak mengirim refresh token` | Akun pernah memberi izin sebelumnya. Cabut akses aplikasi di akun Google (Keamanan > Aplikasi pihak ketiga), lalu Tambah akun lagi. |
+| `tabel user_sync belum ada` | Jalankan `supabase/schema.sql` terbaru di SQL Editor (Bagian H). |
 | `Google: invalid_client` | Client ID/secret di Bagian F salah atau tidak berpasangan. |
 | `(perlu login Google lagi)` | Izin dicabut atau kedaluwarsa. Tekan Tambah akun Google lagi. |
 | Proyek tidak merespons | Proyek gratis Supabase di-*pause* bila tidak dipakai lama. Buka dashboard dan tekan Restore. |

@@ -183,6 +183,8 @@ input,select{font-size:16px}
 #psub{position:absolute;left:4%;right:4%;bottom:88px;text-align:center;color:#fff;font-weight:600;line-height:1.3;text-shadow:0 0 4px #000,0 0 3px #000,1px 1px 2px #000;white-space:pre-line;pointer-events:none;z-index:2;font-size:calc(15px*var(--sf,1))}
 #pw.hide #psub{bottom:18px}#pw.img #psub,#pw.doc #psub{display:none}
 .pinrow{display:flex;align-items:center;gap:6px}.pinrow .fi{flex:1;margin-bottom:6px}
+#curtain{position:fixed;inset:0;z-index:9999;background:#0b0d12;display:none;align-items:center;justify-content:center;text-align:center;color:#8a90a6;cursor:pointer}
+#curtain b{display:block;color:#e8eaf2;font-size:20px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -207,7 +209,7 @@ input,select{font-size:16px}
 </div>
 
 <div id="app" style="display:none">
-  <div id="upd"><span id="updt"></span><a id="updl" class="btn p" href="#" target="_blank" rel="noopener">Unduh</a><button class="ib sm" onclick="updDismiss()" aria-label="Tutup">✕</button></div>
+  <div id="upd"><span id="updt"></span><a id="updl" class="btn p" href="#" target="_blank" rel="noopener" onclick="graceLock(30000)">Unduh</a><button class="ib sm" onclick="updDismiss()" aria-label="Tutup">✕</button></div>
   <div class="top">
     <div class="brand"><i></i>Drive Gabungan</div>
     <div class="r"><button class="ib" onclick="sheet('accsheet')" aria-label="Akun">👤</button><button class="ib" onclick="sheet('set')" aria-label="Pengaturan">⚙️</button><button class="ib" onclick="lock(true)" aria-label="Kunci">🔒</button></div>
@@ -243,7 +245,10 @@ input,select{font-size:16px}
   <button class="btn" onclick="clearMedia(true)">🗑 Hapus cache video</button>
   <label class="chk"><input id="mclk" type="checkbox" onchange="setClk(this.checked)"> Hapus cache saat aplikasi dikunci</label>
   <div class="mut" style="margin-top:6px">Kunci otomatis setelah aplikasi di latar belakang</div>
-  <select id="lks" onchange="setLockMs(+this.value)"><option value="30000">30 detik</option><option value="60000">1 menit</option><option value="300000">5 menit</option><option value="900000">15 menit</option><option value="3600000">1 jam</option></select>
+  <select id="lks" onchange="setLockMs(+this.value)"><option value="0">Segera saat kembali</option><option value="30000">30 detik</option><option value="60000">1 menit</option><option value="300000">5 menit</option><option value="900000">15 menit</option><option value="3600000">1 jam</option></select>
+  <label class="chk"><input id="heopt" type="checkbox" onchange="setHide(this.checked)"> Sembunyikan nama email akun Google</label>
+  <label class="chk"><input id="cuopt" type="checkbox" onchange="setCurtain(this.checked)"> Tutup layar saat keluar ke layar utama</label>
+  <label class="chk"><input id="pfopt" type="checkbox" onchange="setPipF(this.checked)"> Jendela mengambang (PiP) mengikuti orientasi video</label>
   <button id="biob" class="btn" onclick="bioToggle()">👆 Aktifkan buka dengan sidik jari / kunci layar</button>
   <div id="biomsg" class="mut"></div>
   <button class="btn" onclick="sheet('pwsheet')">🔑 Ganti sandi aplikasi / sandi file</button>
@@ -341,7 +346,7 @@ input,select{font-size:16px}
       <label class="mr"><span>Lanjutkan dari posisi terakhir</span><input type="checkbox" id="mres" onchange="setRes(this.checked)"></label>
       <div class="mr"><span>Subtitle</span><div class="mch" id="msub"></div></div>
       <div class="mr"><span id="msot">Geser waktu subtitle: 0 dtk</span><div class="mch"><button onclick="subShift(-0.5)">−0,5</button><button onclick="subShift(0.5)">+0,5</button><button onclick="subShift(0)">0</button><button onclick="subSize(-0.15)">A−</button><button onclick="subSize(0.15)">A+</button></div></div>
-      <div class="mr"><button onclick="$('subfile').click()">Muat subtitle dari perangkat…</button><input id="subfile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" style="display:none" onchange="subLocal(this)"></div>
+      <div class="mr"><button onclick="graceLock(60000);$('subfile').click()">Muat subtitle dari perangkat…</button><input id="subfile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" style="display:none" onchange="subLocal(this)"></div>
     </div>
     <div id="pc">
       <div class="r1 vo"><span id="pcur">0:00</span><input id="psk" type="range" min="0" max="1000" value="0" step="1" aria-label="Posisi"><span id="pdur">0:00</span></div>
@@ -355,6 +360,8 @@ input,select{font-size:16px}
   </div>
 </div>
 
+<div id="curtain" onclick="curtainTap()"><div><div style="font-size:46px">🔒</div><b>Drive Gabungan</b><div>Ketuk untuk melanjutkan</div></div></div>
+
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -366,10 +373,10 @@ let accounts=[],files=[],shown=[],client=null,key=null,fileOk=0,hiddenAt=0,flt='
 let view='grid',sk='name',sd='asc';const ff=true;
 const TABS=[['home','Beranda'],['star','Berbintang'],['shared','Dibagikan'],['files','Drive Saya']];
 const ST={home:{k:'mod',d:'desc'},star:{k:'mod',d:'desc'},shared:{k:'mod',d:'desc'},files:{k:'name',d:'asc'}};
-let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true,mc=1073741824,clk=false,sp=1,autoNext=false,resOn=true,loopOn=false,sleepAt=0,pos={},pendingResume=0,lastPos=0,posT=0,lockMs=60000,skipBio=false,dim=0,vol=1,fav={},pins={},selMode=false,sel=new Map(),setU=0,subCues=[],subTracks=[],subOn=-1,subOff=0,subSz=1,autoSub=true,updChk=true,syncT=0,syncBusy=false,DL_GAP=1500;
+let tab='files',path=[],hstack=[],skipPop=0,hist=[],dlOn=true,mc=1073741824,clk=false,sp=1,autoNext=false,resOn=true,loopOn=false,sleepAt=0,pos={},pendingResume=0,lastPos=0,posT=0,lockMs=60000,skipBio=false,dim=0,vol=1,fav={},pins={},selMode=false,sel=new Map(),setU=0,subCues=[],subTracks=[],subOn=-1,subOff=0,subSz=1,autoSub=true,updChk=true,syncT=0,syncBusy=false,DL_GAP=1500,hideEmail=true,curtainOn=true,pipFollow=true,noLockUntil=0,pipLocked=false,pipFs=false;
 const SK={mod:{l:'Diubah',api:'modifiedTime',v:f=>+new Date(f.modifiedTime)||0,d:'desc'},cre:{l:'Dibuat',api:'createdTime',v:f=>+new Date(f.createdTime)||0,d:'desc'},name:{l:'Nama',api:'name_natural',v:f=>f.name||'',d:'asc'},size:{l:'Ukuran',api:'quotaBytesUsed',v:f=>+f.quotaBytesUsed||+f.size||0,d:'desc'},type:{l:'Tipe',api:'',v:f=>f.mimeType||'',d:'asc'},acc:{l:'Akun',api:'',v:f=>f.acc||'',d:'asc'}};
 const VIEWS=[['list','☰','Daftar'],['compact','≡','Ringkas'],['grid','▦','Kisi'],['det','▤','Detail']];
-try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;if([0,268435456,536870912,1073741824,2147483648].includes(P.mc))mc=P.mc;clk=!!P.clk;if([.5,.75,1,1.25,1.5,2].includes(P.sp))sp=P.sp;autoNext=!!P.an;resOn=P.rs!==false;if([30000,60000,300000,900000,3600000].includes(P.lk))lockMs=P.lk;if(typeof P.vol==='number'&&P.vol>=0&&P.vol<=1)vol=P.vol;if(typeof P.ss==='number'&&P.ss>=.6&&P.ss<=2)subSz=P.ss;autoSub=P.as!==false;updChk=P.uc!==false;setU=+P.su||0;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
+try{const P=JSON.parse(localStorage.getItem('dg_pref2')||'{}');if(VIEWS.some(v=>v[0]===P.view))view=P.view;dlOn=P.dl!==false;if([0,268435456,536870912,1073741824,2147483648].includes(P.mc))mc=P.mc;clk=!!P.clk;if([.5,.75,1,1.25,1.5,2].includes(P.sp))sp=P.sp;autoNext=!!P.an;resOn=P.rs!==false;if([0,30000,60000,300000,900000,3600000].includes(P.lk))lockMs=P.lk;hideEmail=P.he!==false;curtainOn=P.cu!==false;pipFollow=P.pf!==false;if(typeof P.vol==='number'&&P.vol>=0&&P.vol<=1)vol=P.vol;if(typeof P.ss==='number'&&P.ss>=.6&&P.ss<=2)subSz=P.ss;autoSub=P.as!==false;updChk=P.uc!==false;setU=+P.su||0;for(const t in ST){const x=P.ST&&P.ST[t];if(x&&SK[x.k])ST[t]={k:x.k,d:x.d==='asc'?'asc':'desc'}}}catch(e){}
 function useTabSort(){sk=ST[tab].k;sd=ST[tab].d}useTabSort();
 const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>';
 
@@ -377,7 +384,7 @@ const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2
 const fmt=(b,z)=>{b=+b;if(!b)return z||'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const short=e=>String(e).split('@')[0];
+const short=e=>{e=String(e==null?'':e);if(!hideEmail)return e.split('@')[0];const i=accounts.findIndex(a=>String(a.email).toLowerCase()===e.toLowerCase());return i<0?'Akun lain':'Akun '+(accounts[i].n||i+1)};
 const col=e=>{const i=accounts.findIndex(a=>a.email===e);return COLORS[(i<0?0:i)%COLORS.length]};
 const valid=()=>accounts.filter(a=>a.exp>Date.now());
 function ico(m){m=m||'';if(m.includes('folder'))return FOLDER_SVG;if(m.startsWith('video/'))return'🎬';if(m.startsWith('image/'))return'🖼️';if(m.startsWith('audio/'))return'🎵';if(m==='application/pdf')return'📕';if(m.includes('spreadsheet')||m.includes('excel'))return'📊';if(m.includes('presentation')||m.includes('powerpoint'))return'📽️';if(m.includes('zip')||m.includes('compressed'))return'🗜️';if(m.includes('document')||m.startsWith('text/')||m.includes('word'))return'📝';return'📄'}
@@ -434,7 +441,7 @@ async function enterApp(){
   checkUpdate(false);
 }
 function lock(manual){
-  skipBio=!!manual;
+  skipBio=!!manual;$('curtain').style.display='none';
   if(curF)posSave();flushPos();clearTimeout(posT);curF=null;
   if(clk)clearMedia();
   key=null;fileOk=0;accounts=[];files=[];shown=[];hist=[];pos={};fav={};pins={};nextTok={};fpCb=null;
@@ -446,10 +453,13 @@ function resetAll(){
   clearMedia();bioClear();try{caches.delete(PIN_CACHE)}catch(e){}fav={};pins={};sbSess=null;cloudSet.clear();hist=[];pos={};key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){hiddenAt=Date.now();posSave();flushPos()}
-  else if(key&&hiddenAt&&Date.now()-hiddenAt>lockMs){
-    if(document.pictureInPictureElement||($('pl').style.display==='flex'&&!$('pv').paused)){hiddenAt=0;return}
-    lock();
+  if(document.hidden){hiddenAt=Date.now();posSave();flushPos();curtainShow()}
+  else{
+    if(!key)$('curtain').style.display='none';
+    else if(hiddenAt&&Date.now()-hiddenAt>=lockMs){
+      if(Date.now()<noLockUntil||document.pictureInPictureElement||($('pl').style.display==='flex'&&!$('pv').paused)){hiddenAt=0;return}
+      lock();
+    }
   }
 });
 
@@ -486,7 +496,7 @@ async function pinToggle(f){
 async function pinRun(){
   if(pinCur||!pinQ.length)return;
   const f=pinQ.shift(),a=accounts.find(x=>x.email===f.acc);
-  if(!a||a.exp<=Date.now()){say('Akun '+short(f.acc)+' belum tersambung, '+f.name+' dilewati.');return pinRun()}
+  if(!a||a.exp<=Date.now()){say(short(f.acc)+' belum tersambung, '+f.name+' dilewati.');return pinRun()}
   const sw=navigator.serviceWorker;
   if(!(sw&&sw.controller)){say('Muat ulang aplikasi sekali agar fitur offline aktif.');return}
   try{const e=await navigator.storage.estimate();if(e&&e.quota&&e.quota-e.usage<(+f.size||0)*1.05){say('Ruang penyimpanan tidak cukup untuk '+f.name+' ('+fmt(+f.size)+').');return pinRun()}}catch(x){}
@@ -700,7 +710,7 @@ function drawStor(){
   const L=$('stlist');
   if(!st.scanned&&!st.files.length){L.innerHTML='<div class="empty">Ketuk Pindai untuk mencari file terbesar dan duplikat.</div>';return}
   const D=f=>new Date(f.modifiedTime).toLocaleDateString('id-ID');
-  const row=(f,i)=>`<div class="fi" onclick="storOpenF('${f.acc.replace(/'/g,"\\'")}','${f.id}')"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><b>${fmt(f.sz)}</b><span>•</span><span>${D(f)}</span></div></div></div>`;
+  stShown=[];const row=f=>{stShown.push(f);return `<div class="fi" onclick="storOpenF(${stShown.length-1})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm"><span class="d" style="background:${col(f.acc)}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(short(f.acc))}</span><span>•</span><b>${fmt(f.sz)}</b><span>•</span><span>${D(f)}</span></div></div></div>`};
   if(st.tab==='big'){
     const big=st.files.slice().sort((a,b)=>b.sz-a.sz).slice(0,100);
     L.innerHTML=(big.length?`<div class="mut" style="margin:4px 2px 8px">${st.files.length} file ${STMINS.find(m=>m[0]===st.min)[1]}, total ${fmt(st.files.reduce((s,f)=>s+f.sz,0))}. Menampilkan 100 terbesar.</div>`+big.map(row).join(''):'<div class="empty">Tidak ada file sebesar itu.</div>');
@@ -736,7 +746,7 @@ async function storScan(){
   if(my!==st.run)return;
   st.busy=false;$('stprog').textContent='Selesai: '+st.files.length+' file dipindai'+(st.err.length?'. Gagal: '+st.err.join(', '):'.');drawStor();
 }
-function storOpenF(acc,id){const f=st.files.find(x=>x.id===id&&x.acc===acc);if(!f)return;closeSheets();needFile(()=>playF(f))}
+function storOpenF(i){const f=stShown[i];if(!f)return;closeSheets();needFile(()=>playF(f))}
 /* ---------- cache video sementara (dikelola service worker) ---------- */
 const MEDIA_CACHE='dg-media',MEDIA_IDX='https://cache.local/_index';
 async function mcUsage(){try{const c=await caches.open(MEDIA_CACHE),r=await c.match(MEDIA_IDX);if(!r)return{n:0,k:0};const x=await r.json();return{n:x.n||0,k:Object.keys(x.c||{}).length}}catch(e){return{n:0,k:0}}}
@@ -777,6 +787,13 @@ function resFromStart(){V.currentTime=0;$('pres').style.display='none';if(curF)t
 /* ---------- kunci otomatis & buka dengan sidik jari / kunci layar (WebAuthn) ---------- */
 const BIO_META='dg_bio';
 function setLockMs(v){lockMs=v;savePref()}
+function setHide(on){hideEmail=!!on;savePref(true);drawAccounts();drawChips();render();drawHist();drawCloud()}
+function setCurtain(on){curtainOn=!!on;savePref(true)}
+function setPipF(on){pipFollow=!!on;savePref(true)}
+function graceLock(ms){noLockUntil=Date.now()+ms}
+function curtainShow(){if(!curtainOn||!key||document.pictureInPictureElement||Date.now()<noLockUntil)return;$('curtain').style.display='flex';try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+function curtainTap(){$('curtain').style.display='none'}
+window.addEventListener('pagehide',curtainShow);
 const bioOn=()=>!!localStorage.getItem(BIO_META);
 const bioSupported=()=>!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&window.indexedDB);
 async function bioAvail(){try{return bioSupported()&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}}
@@ -832,7 +849,7 @@ async function bioUnlock(auto){
 /* ---------- ganti sandi ---------- */
 function pmsg(t){$('pwmsg').textContent=t||''}
 async function sealAll(k){
-  return{dg_data:await seal(k,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota})))),
+  return{dg_data:await seal(k,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))),
     dg_sbs:sbSess?await seal(k,JSON.stringify(sbSess)):null,dg_hist:await seal(k,JSON.stringify(hist)),dg_pos:await seal(k,JSON.stringify(pos)),dg_fav:await seal(k,JSON.stringify(fav))};
 }
 async function changeAppPw(){
@@ -884,13 +901,15 @@ function drawHist(){
   }
   if(base&&tab==='star'){
     const fl=favList();
-    if(fl.length)h+=hh('Favorit di aplikasi')+fl.slice(0,30).map(f=>`<div class="fi" onclick="openFav('${f.acc.replace(/'/g,"\\'")}','${f.id}')"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm">${dot(f)}<span>•</span><span>${isFolderM(f)?'Folder':fmt(f.size)}</span></div></div></div>`).join('');
+    favShown=fl.slice(0,30);
+    if(fl.length)h+=hh('Favorit di aplikasi')+favShown.map((f,i)=>`<div class="fi" onclick="openFav(${i})"><div class="fic">${ico(f.mimeType)}</div><div class="fb"><div class="fn">${esc(f.name)}</div><div class="fm">${dot(f)}<span>•</span><span>${isFolderM(f)?'Folder':fmt(f.size)}</span></div></div></div>`).join('');
   }
   el.innerHTML=h;
 }
+let favShown=[],stShown=[];
 const isFolderM=f=>(f.mimeType||'').includes('folder');
 function openPin(id){const e=pins[id];if(e)needFile(()=>playF(pinFile(e)))}
-function openFav(acc,id){const f=fav[acc+'|'+id];if(!f)return;if(isFolderM(f)){tab='files';path=[{id:f.id,name:f.name,acc:f.acc}];histPush('f');drawNav();drawChips();load();return}needFile(()=>playF(f))}
+function openFav(i){const f=favShown[i];if(!f)return;if(isFolderM(f)){tab='files';path=[{id:f.id,name:f.name,acc:f.acc}];histPush('f');drawNav();drawChips();load();return}needFile(()=>playF(f))}
 function openHist(i){const f=hist[i];if(f)needFile(()=>playF(f))}
 
 /* ---------- sandi file ---------- */
@@ -938,7 +957,7 @@ function drawBC(){
 }
 
 /* ---------- sheet ---------- */
-function sheet(id){if(id==='set'){$('updopt').checked=updChk;$('lks').value=String(lockMs);drawSec();$('mcl').value=String(mc);$('mclk').checked=clk;$('dlopt').checked=dlOn;refreshMc()}$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
+function sheet(id){if(id==='set'){$('heopt').checked=hideEmail;$('cuopt').checked=curtainOn;$('pfopt').checked=pipFollow;$('updopt').checked=updChk;$('lks').value=String(lockMs);drawSec();$('mcl').value=String(mc);$('mclk').checked=clk;$('dlopt').checked=dlOn;refreshMc()}$('bd').style.display='block';document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id))}
 function closeSheets(){$('bd').style.display='none';document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'))}
 function badKey(k){if(/^sb_secret_/.test(k))return true;try{const p=JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.role==='service_role'}catch(e){return false}}
 function saveCid(){
@@ -952,10 +971,10 @@ function saveCid(){
 /* ---------- akun ---------- */
 async function persist(){
   if(!key)return;
-  try{localStorage.setItem('dg_data',await seal(key,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota})))))}catch(e){}
+  try{localStorage.setItem('dg_data',await seal(key,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))))}catch(e){}
 }
 async function restore(){
-  try{const d=localStorage.getItem('dg_data');if(d){const arr=JSON.parse(await unseal(key,d));accounts=arr.filter(a=>a&&a.email&&a.token&&a.quota)}}catch(e){}
+  try{const d=localStorage.getItem('dg_data');if(d){const arr=JSON.parse(await unseal(key,d));accounts=arr.filter(a=>a&&a.email&&a.token&&a.quota);let mx=Math.max(0,...accounts.map(a=>a.n||0));accounts.forEach(a=>{if(!a.n)a.n=++mx})}}catch(e){}
 }
 function init(){
   const id=$('cid').value.trim();
@@ -965,14 +984,15 @@ function init(){
     callback:async r=>{if(r.error){alert('Gagal: '+r.error);return}await onToken(r)}});
   return true;
 }
-function addAccount(){if(sbSess&&sbCfg()){cloudAdd();return}if(init())client.requestAccessToken({prompt:'select_account'})}
-function reconnect(i){const a=accounts[i];if(a&&isCloud(a.email)){cloudRefreshAcc(a.email).then(()=>load()).catch(()=>cloudAdd());return}if(a&&init())client.requestAccessToken({prompt:'',hint:a.email,login_hint:a.email})}
+function addAccount(){graceLock(120000);if(sbSess&&sbCfg()){cloudAdd();return}if(init())client.requestAccessToken({prompt:'select_account'})}
+function reconnect(i){graceLock(120000);const a=accounts[i];if(a&&isCloud(a.email)){cloudRefreshAcc(a.email).then(()=>load()).catch(()=>cloudAdd());return}if(a&&init())client.requestAccessToken({prompt:'',hint:a.email,login_hint:a.email})}
 async function api(url,tok){const r=await fetch(url,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status);return r.json()}
 async function upsertAcc(r){
   const about=await api('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota',r.access_token);
   const email=about.user.emailAddress;
   const a={email,token:r.access_token,quota:about.storageQuota,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
   const i=accounts.findIndex(x=>x.email===email);
+  a.n=i>=0?(accounts[i].n||i+1):Math.max(0,...accounts.map(x=>x.n||0))+1;
   if(i>=0)accounts[i]=a;else accounts.push(a);
   await persist();drawAccounts();return email;
 }
@@ -995,7 +1015,7 @@ function drawAccounts(){
   $('totsub').textContent=accounts.length?accounts.length+' akun'+(lim?' • kapasitas '+fmt(lim):''):'Belum ada akun. Tekan “Tambah akun”.';
   $('accs').innerHTML=accounts.map((a,i)=>{
     const u=+a.quota.usage||0,l=+a.quota.limit||0,exp=a.exp<=Date.now(),c=COLORS[i%COLORS.length];
-    return `<div class="ac${accSel===a.email?' sel':''}" style="--c:${c}" onclick="selAcc(${i})"><div class="av">${esc(a.email[0].toUpperCase())}</div><div class="ai"><b>${esc(short(a.email))}</b><span class="mut">${exp?'perlu sambung ulang':fmt(u,'0 B')+(l?' / '+fmt(l):'')}</span><div class="bar2"><i style="width:${l?Math.min(100,u/l*100):0}%"></i></div></div><div class="aa">${exp?`<button class="chip p" onclick="event.stopPropagation();reconnect(${i})">Sambung</button>`:''}<button class="chip" onclick="event.stopPropagation();rm(${i})">Lepas</button></div></div>`;
+    return `<div class="ac${accSel===a.email?' sel':''}" style="--c:${c}" onclick="selAcc(${i})"><div class="av">${esc(hideEmail?String(a.n||i+1):a.email[0].toUpperCase())}</div><div class="ai"><b>${esc(short(a.email))}</b><span class="mut">${exp?'perlu sambung ulang':fmt(u,'0 B')+(l?' / '+fmt(l):'')}</span><div class="bar2"><i style="width:${l?Math.min(100,u/l*100):0}%"></i></div></div><div class="aa">${exp?`<button class="chip p" onclick="event.stopPropagation();reconnect(${i})">Sambung</button>`:''}<button class="chip" onclick="event.stopPropagation();rm(${i})">Lepas</button></div></div>`;
   }).join('')||'<div class="mut" style="padding:8px 2px">Belum ada akun terhubung.</div>';
 }
 function drawChips(){
@@ -1003,7 +1023,7 @@ function drawChips(){
   drawToolbar();
 }
 function setF(i){flt=CH[i][0];drawChips();load()}
-function savePref(quiet){ST[tab]={k:sk,d:sd};if(!quiet)setU=Date.now();try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn,mc,clk,sp,an:autoNext,rs:resOn,lk:lockMs,vol,ss:subSz,as:autoSub,uc:updChk,su:setU}))}catch(e){}if(!quiet)syncSoon()}
+function savePref(quiet){ST[tab]={k:sk,d:sd};if(!quiet)setU=Date.now();try{localStorage.setItem('dg_pref2',JSON.stringify({view,ST,dl:dlOn,mc,clk,sp,an:autoNext,rs:resOn,lk:lockMs,vol,ss:subSz,as:autoSub,uc:updChk,su:setU,he:hideEmail,cu:curtainOn,pf:pipFollow}))}catch(e){}if(!quiet)syncSoon()}
 function dirLabel(){const a=sd==='asc';if(sk==='mod'||sk==='cre')return a?'⬆ Terlama':'⬇ Terbaru';if(sk==='size')return a?'⬆ Terkecil':'⬇ Terbesar';return a?'⬆ A → Z':'⬇ Z → A'}
 function drawToolbar(){
   $('sk').innerHTML=Object.keys(SK).map(k=>`<option value="${k}"${k===sk?' selected':''}>Urut: ${SK[k].l}</option>`).join('');
@@ -1051,7 +1071,7 @@ async function sbToken(){
 async function fn(action,body){const t=await sbToken();return sbReq('/functions/v1/google-auth',{token:t,body:Object.assign({action},body||{})})}
 function drawCloud(){
   const c=!!sbCfg();$('cloudForm').style.display=sbSess||!c?'none':'flex';$('cloudIn').style.display=sbSess?'flex':'none';
-  $('cloudInfo').textContent=!c?'Isi Supabase Project URL dan Publishable key di ⚙️ Pengaturan dulu.':sbSess?'Masuk sebagai '+sbSess.email+'. Akun Google yang ditambahkan sekarang tersimpan di cloud dan tersambung otomatis, tanpa login Google ulang.':'Masuk atau daftar akun cloud agar login Google Anda tersimpan dan ikut di semua perangkat.';
+  $('cloudInfo').textContent=!c?'Isi Supabase Project URL dan Publishable key di ⚙️ Pengaturan dulu.':sbSess?'Masuk sebagai '+(hideEmail?'akun cloud':sbSess.email)+'. Akun Google yang ditambahkan sekarang tersimpan di cloud dan tersambung otomatis, tanpa login Google ulang.':'Masuk atau daftar akun cloud agar login Google Anda tersimpan dan ikut di semua perangkat.';
 }
 async function cloudAuth(mode){
   const em=$('cem').value.trim(),pw=$('cpw').value;cmsg2('');
@@ -1070,9 +1090,9 @@ async function cloudRefreshAcc(email){const t=await fn('token',{email});await up
 async function cloudSync(show){
   if(!sbSess)return;let n=0,bad=[];
   try{
-    const r=await fn('list');const emails=(r.accounts||[]).map(x=>x.email);
+    const r=await fn('list');const emails=(r.accounts||[]).map(x=>x.email).sort((a,b)=>a.localeCompare(b));
     cloudSet.clear();emails.forEach(e=>cloudSet.add(e.toLowerCase()));
-    await Promise.all(emails.map(async em=>{try{await cloudRefreshAcc(em);n++}catch(e){bad.push(em+(e.message==='reauth'?' (perlu login Google lagi)':''))}}));
+    for(let k=0;k<emails.length;k++){const em=emails[k];try{await cloudRefreshAcc(em);n++}catch(e){bad.push((hideEmail?'akun cloud '+(k+1):em)+(e.message==='reauth'?' (perlu login Google lagi)':''))}}
     if(show)cmsg2(emails.length?n+' akun Google disinkronkan.'+(bad.length?' Gagal: '+bad.join(', '):''):'Belum ada akun Google di cloud. Tekan “+ Tambah akun Google”.');
   }catch(e){if(show)cmsg2('Sinkron gagal: '+e.message)}
   drawAccounts();load();
@@ -1081,7 +1101,7 @@ async function cloudEnsure(){
   await Promise.all(accounts.filter(a=>isCloud(a.email)&&a.exp-Date.now()<120000).map(a=>cloudRefreshAcc(a.email).catch(()=>{})));
 }
 function cloudAdd(){
-  const id=$('cid').value.trim();
+  graceLock(120000);const id=$('cid').value.trim();
   if(!id){$('cmsg').textContent='Isi Client ID dulu.';sheet('set');return}
   if(!window.google||!google.accounts){alert('Library Google belum termuat. Coba lagi sebentar.');return}
   if(!cclient)cclient=google.accounts.oauth2.initCodeClient({client_id:id,scope:SCOPE,ux_mode:'popup',select_account:true,prompt:'consent',
@@ -1192,8 +1212,8 @@ function play(i){return playF(shown[i])}
 async function playF(f){
   let a=f&&accounts.find(x=>x.email===f.acc);
   if(!a&&f&&pinDone(f))a={email:f.acc,token:'offline',exp:0};
-  if(!a){alert('Akun '+(f&&f.acc)+' belum tersambung. Buka ikon 👤 untuk menyambungkannya.');return}
-  if(a.exp<=Date.now()&&!pinDone(f)){alert('Token akun '+f.acc+' kedaluwarsa. Buka ikon 👤 lalu tekan “Sambung” pada akun itu.');return}
+  if(!a){alert(short(f&&f.acc)+' belum tersambung. Buka ikon 👤 untuk menyambungkannya.');return}
+  if(a.exp<=Date.now()&&!pinDone(f)){alert('Token '+short(f.acc)+' kedaluwarsa. Buka ikon 👤 lalu tekan “Sambung” pada akun itu.');return}
   stopMedia();curF=f;curA=a;updFavBtn();updPinBtn();$('pl').style.display='flex';kbLock(true);
   if(hstack[hstack.length-1]!=='p')histPush('p');
   addHist(f);
@@ -1305,12 +1325,28 @@ V.addEventListener('waiting',()=>{
 });
 V.addEventListener('playing',()=>{if(/^Buffering/.test($('pm').textContent))$('pm').textContent=''});
 V.addEventListener('enterpictureinpicture',()=>{$('pm').textContent='Mode mengambang aktif. Video tetap tampil di atas aplikasi lain.'});
-V.addEventListener('leavepictureinpicture',()=>{$('pm').textContent=''});
+V.addEventListener('leavepictureinpicture',()=>{pipUnlock();$('pm').textContent=''});
 $('psk').addEventListener('input',()=>{seeking=true;const d=V.duration;if(d)$('pcur').textContent=fmtT($('psk').value/1000*d)});
 $('psk').addEventListener('change',()=>{const d=V.duration;if(d)V.currentTime=$('psk').value/1000*d;seeking=false;showCtl()});
+function pipUnlock(){
+  if(pipLocked){pipLocked=false;try{screen.orientation.unlock()}catch(e){}}
+  if(pipFs){pipFs=false;try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+}
+/* PiP mengikuti isi: video lebar -> jendela landscape, video tegak -> portrait. Orientasi dikunci sesuai video sebelum masuk PiP agar jendela mengikuti. */
 async function togglePip(){
-  try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await V.requestPictureInPicture()}
-  catch(e){$('pm').textContent='Mode mengambang tidak tersedia di perangkat atau aplikasi ini ('+(e.name||'error')+').'}
+  try{
+    if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
+    if(V.readyState<1)await new Promise(res=>{V.addEventListener('loadedmetadata',res,{once:true});setTimeout(res,3000)});
+    zReset();zApply();
+    if(pipFollow&&V.videoWidth&&V.videoHeight){
+      const land=V.videoWidth>=V.videoHeight;
+      try{
+        if(!document.fullscreenElement){await $('pw').requestFullscreen();pipFs=true}
+        if(screen.orientation&&screen.orientation.lock){await screen.orientation.lock(land?'landscape':'portrait');pipLocked=true}
+      }catch(e){}
+    }
+    await V.requestPictureInPicture();
+  }catch(e){pipUnlock();$('pm').textContent='Mode mengambang tidak tersedia di perangkat atau aplikasi ini ('+(e.name||'error')+').'}
 }
 async function toggleFS(){
   const w=$('pw');

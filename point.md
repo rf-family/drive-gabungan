@@ -285,3 +285,17 @@ Tanggal: 20 Des 2026
 5. Subtitle: mencari .srt/.vtt bernama sama di daftar/folder (atau lewat API bila perlu), memuat otomatis, tampil sebagai lapisan sendiri (tidak ikut zoom), menu ⋯: pilih track/Mati, geser waktu ±0,5 dtk, ukuran A−/A+, muat dari perangkat. Deteksi UTF-8 atau windows-1252.
 6. Pemberitahuan APK baru: workflow kini membuat startUrl `/drive-gabungan/?apk=<nomor build>`; aplikasi membaca nomor itu, membandingkan dengan rilis terbaru di GitHub (build-N), menampilkan banner dengan tautan unduh xdrive.apk; periksa otomatis maks. tiap 6 jam, bisa dimatikan, tombol Periksa sekarang. APK lama (tanpa nomor) ditandai "tidak diketahui".
 - Diuji (jsdom + tiruan): SW sematan, putar offline, antrean, pilih banyak, favorit, parser subtitle, penggabungan sinkron, pemeriksaan versi. Belum di HP.
+
+## Update: email tersembunyi, tirai privasi, PiP mengikuti orientasi (20 Des 2026)
+### Nama email Drive disembunyikan
+- Di seluruh tampilan, email akun diganti label "Akun 1", "Akun 2", dst. (kartu akun, baris file, chip filter, riwayat, sematan, favorit, Penyimpanan, pesan peringatan, info akun cloud jadi "akun cloud"). Avatar menampilkan nomor akun. Email juga dibersihkan dari atribut HTML (onclick memakai indeks).
+- Nomor akun (`n`) tersimpan terenkripsi bersama data akun, tetap saat dibuka kembali; akun baru mendapat nomor berikutnya, nomor lama tidak berubah. Sinkron cloud memproses akun berurutan menurut email agar penomoran awal deterministik. Nomor bersifat per perangkat.
+- Pengaturan: "Sembunyikan nama email akun Google" (bawaan aktif). Bila dimatikan tampil nama sebelum @ seperti semula. Jendela login Google tentu tetap menampilkan email (di luar kendali aplikasi).
+### Tirai privasi (konten tidak tampil saat kembali dari layar utama)
+- Begitu aplikasi ke latar belakang (visibilitychange/pagehide), layar langsung ditutup tirai gelap "Ketuk untuk melanjutkan". Saat dibuka kembali konten tetap tertutup sampai diketuk; jika batas kunci terlewati, aplikasi terkunci dan tirai disingkirkan. Tidak dipasang saat PiP aktif. Bisa dimatikan ("Tutup layar saat keluar ke layar utama").
+- Opsi kunci otomatis baru: "Segera saat kembali" (selain 30 dtk ... 1 jam). Masa tenggang 2 menit (login Google/Sambung), 1 menit (pilih subtitle dari perangkat), 30 dtk (tautan unduh APK) agar jendela tersebut tidak memicu kunci/tirai.
+- Batasan: web/TWA tidak bisa memaksa FLAG_SECURE, jadi gambar pratinjau di daftar aplikasi terbaru (recents) Android tidak dijamin kosong; tirai bekerja untuk tampilan saat kembali ke aplikasi.
+### PiP mengikuti isi
+- Sebelum masuk PiP: tunggu metadata video, reset zoom, masuk layar penuh (jika belum), kunci orientasi sesuai video (lebar/persegi = landscape, tegak = portrait), lalu requestPictureInPicture. Keluar PiP: orientasi dilepas, layar penuh ditutup (hanya bila kita yang membukanya). Gagal kunci orientasi/layar penuh tidak menggagalkan PiP. Opsi "PiP mengikuti orientasi video" (bawaan aktif).
+- Catatan: ukuran dan bentuk jendela akhir ditentukan Chrome/Android dari rasio video; aplikasi hanya menyelaraskan orientasi. Belum diuji di HP; bila hasilnya masih tidak sesuai, kirim contoh (resolusi video + hasil PiP).
+- Diuji (jsdom): 40+ skenario baru; seluruh rangkaian lama tetap lulus.

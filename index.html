@@ -217,7 +217,7 @@ input,select{font-size:16px}
   <div class="search"><span>🔍</span><input id="q" placeholder="Telusuri di semua akun…" oninput="deb()" autocomplete="off"></div>
   <div id="chips" class="hs"></div>
   <div id="bc"></div>
-  <div class="tb"><select id="sk" onchange="setSortKey(this.value)" aria-label="Urutkan"></select><button id="sd" class="chip" onclick="flipDir()"></button><button id="selb" class="chip" onclick="toggleSel()">☑ Pilih</button><div class="seg" id="vw"></div></div>
+  <div class="tb"><select id="sk" onchange="setSortKey(this.value)" aria-label="Urutkan"></select><button id="sd" class="chip" onclick="flipDir()"></button><button id="selb" class="chip" onclick="toggleSel()">☑ Pilih</button><button id="upb" class="chip" style="display:none" onclick="tgUploadHere()">⬆ Unggah</button><div class="seg" id="vw"></div></div>
   <div class="mut" id="st" style="margin:2px 2px 8px"></div>
   <div id="hist"></div>
   <div id="list"></div>
@@ -273,6 +273,7 @@ input,select{font-size:16px}
   <button class="btn p" onclick="addAccount()">+ Tambah akun Google</button>
   <button class="btn" onclick="drawCloud();sheet('cloud')">☁️ Akun Cloud (simpan login)</button>
   <button class="btn" onclick="storOpen()">📊 Penyimpanan: file terbesar &amp; duplikat</button>
+  <button class="btn" onclick="tgOpen()">✈️ Telegram (baca &amp; unggah)</button>
 </div>
 
 <div class="sheet" id="cloud">
@@ -314,6 +315,36 @@ input,select{font-size:16px}
   <div id="stprog" class="mut"></div>
   <div class="seg2" id="sttab"></div>
   <div id="stlist"></div>
+</div>
+
+<div class="sheet" id="tgsheet">
+  <h3>✈️ Telegram</h3>
+  <div id="tgInfo" class="mut"></div>
+  <div id="tgLogin" style="display:flex;flex-direction:column;gap:10px">
+    <div class="mut">Sesi Telegram memberi akses ke seluruh akun (baca dan kirim pesan). Disimpan terenkripsi di perangkat ini. Disarankan memakai akun Telegram khusus untuk file. Panduan: docs/TELEGRAM.md</div>
+    <input id="tgapi" inputmode="numeric" placeholder="api_id" autocomplete="off">
+    <input id="tgash" placeholder="api_hash" autocomplete="off">
+    <input id="tgph" type="tel" placeholder="Nomor HP, contoh +62812xxxx" autocomplete="off">
+    <button class="btn p" onclick="tgSendCode()">Kirim kode</button>
+    <div id="tgstep2" style="display:none;flex-direction:column;gap:10px">
+      <input id="tgcode" inputmode="numeric" placeholder="Kode dari Telegram" autocomplete="off">
+      <div id="tgpwbox" style="display:none"><input id="tgpw" type="password" placeholder="Sandi verifikasi dua langkah" autocomplete="off"></div>
+      <button class="btn p" onclick="tgSignIn()">Masuk</button>
+    </div>
+  </div>
+  <div id="tgIn" style="display:none;flex-direction:column;gap:10px">
+    <div class="mut">Chat yang tampil sebagai folder di tab File:</div>
+    <div id="tgchats"></div>
+    <button class="btn" onclick="tgPickChats()">Pilih chat…</button>
+    <div id="tgpick" style="display:none;flex-direction:column;gap:8px;max-height:260px;overflow:auto"><div id="tgdlg"></div><button class="btn p" onclick="tgSavePick()">Simpan pilihan</button></div>
+    <div class="mut">Unggah ke Telegram (maks. 2 GB; 4 GB untuk Premium)</div>
+    <select id="tgtarget"></select>
+    <button class="btn p" onclick="$('tgfile').click()">⬆ Pilih file untuk diunggah…</button>
+    <input id="tgfile" type="file" multiple style="display:none" onchange="tgUploadPick(this)">
+    <div id="tgup"></div>
+    <button class="btn" onclick="tgLogout()">Keluar dari Telegram</button>
+  </div>
+  <div id="tgmsg" class="err"></div>
 </div>
 
 <div class="sheet" id="fps">
@@ -384,7 +415,7 @@ const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2
 const fmt=(b,z)=>{b=+b;if(!b)return z||'—';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i?1:0)+' '+u[i]};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const short=e=>{e=String(e==null?'':e);if(!hideEmail)return e.split('@')[0];const i=accounts.findIndex(a=>String(a.email).toLowerCase()===e.toLowerCase());return i<0?'Akun lain':'Akun '+(accounts[i].n||i+1)};
+const short=e=>{e=String(e==null?'':e);if(!hideEmail)return e.split('@')[0];const i=accounts.findIndex(a=>String(a.email).toLowerCase()===e.toLowerCase());return i<0?'Akun lain':accounts[i].kind==='tg'?'Telegram':'Akun '+(accounts[i].n||i+1)};
 const col=e=>{const i=accounts.findIndex(a=>a.email===e);return COLORS[(i<0?0:i)%COLORS.length]};
 const valid=()=>accounts.filter(a=>a.exp>Date.now());
 function ico(m){m=m||'';if(m.includes('folder'))return FOLDER_SVG;if(m.startsWith('video/'))return'🎬';if(m.startsWith('image/'))return'🖼️';if(m.startsWith('audio/'))return'🎵';if(m==='application/pdf')return'📕';if(m.includes('spreadsheet')||m.includes('excel'))return'📊';if(m.includes('presentation')||m.includes('powerpoint'))return'📽️';if(m.includes('zip')||m.includes('compressed'))return'🗜️';if(m.includes('document')||m.startsWith('text/')||m.includes('word'))return'📝';return'📄'}
@@ -436,12 +467,13 @@ async function submitLock(){
 async function enterApp(){
   $('lock').style.display='none';$('app').style.display='block';
   ['pw1','pw2','pwu','pf1'].forEach(i=>$(i).value='');
-  await restore();await restoreSess();await restoreHist();await restorePos();await restoreFav();pinsLoad();$('updopt').checked=updChk;$('dlopt').checked=dlOn;$('mcl').value=String(mc);$('mclk').checked=clk;mcPurge();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
+  await restore();await restoreSess();await restoreHist();await restorePos();await restoreFav();await tgRestoreCfg();pinsLoad();$('updopt').checked=updChk;$('dlopt').checked=dlOn;$('mcl').value=String(mc);$('mclk').checked=clk;mcPurge();tab='files';path=[];useTabSort();drawAccounts();drawNav();drawChips();drawBC();render();
   if(sbSess){await cloudSync(false);syncNow(false)}else if(valid().length)load();
+  if(tgCfg&&tgCfg.session)tgConnect();
   checkUpdate(false);
 }
 function lock(manual){
-  skipBio=!!manual;$('curtain').style.display='none';
+  tgDisconnect();skipBio=!!manual;$('curtain').style.display='none';
   if(curF)posSave();flushPos();clearTimeout(posT);curF=null;
   if(clk)clearMedia();
   key=null;fileOk=0;accounts=[];files=[];shown=[];hist=[];pos={};fav={};pins={};nextTok={};fpCb=null;
@@ -449,8 +481,8 @@ function lock(manual){
 }
 function resetAll(){
   if(!confirm('Hapus semua data aplikasi (akun tersambung dan sandi)? Anda perlu membuat sandi baru dan menyambungkan akun lagi.'))return;
-  ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs','dg_hist','dg_pos','dg_bio','dg_fav'].forEach(k=>localStorage.removeItem(k));
-  clearMedia();bioClear();try{caches.delete(PIN_CACHE)}catch(e){}fav={};pins={};sbSess=null;cloudSet.clear();hist=[];pos={};key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
+  ['dg_vault','dg_fvault','dg_data','dg_fail','accs','dg_sbs','dg_hist','dg_pos','dg_bio','dg_fav','dg_tg'].forEach(k=>localStorage.removeItem(k));
+  clearMedia();bioClear();tgDisconnect();try{caches.delete(PIN_CACHE)}catch(e){}fav={};pins={};sbSess=null;cloudSet.clear();hist=[];pos={};key=null;fileOk=0;accounts=[];files=[];shown=[];closePlayer();closeSheets();showLock();
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){hiddenAt=Date.now();posSave();flushPos();curtainShow()}
@@ -538,7 +570,7 @@ function selItem(i){const f=shown[i];if(!f||isF(f))return;const k=selKey(f);if(s
 function selAll(){const fs=shown.filter(f=>!isF(f)),all=fs.length&&fs.every(f=>sel.has(selKey(f)));fs.forEach(f=>all?sel.delete(selKey(f)):sel.set(selKey(f),f));updSel();render()}
 function dlTrigger(f,a){
   const gapps=(f.mimeType||'').startsWith('application/vnd.google-apps.');let name=f.name;if(gapps&&!/\.pdf$/i.test(name))name+='.pdf';
-  const u='_dl/'+f.id+'?t='+encodeURIComponent(a.token)+'&n='+encodeURIComponent(name)+(gapps?'&e='+encodeURIComponent('application/pdf'):'');
+  const u='_dl/'+f.id+'?t='+encodeURIComponent(a.token)+'&s='+(+f.size||0)+'&n='+encodeURIComponent(name)+(gapps?'&e='+encodeURIComponent('application/pdf'):'');
   const el=document.createElement('a');el.href=u;el.download=name;document.body.appendChild(el);el.click();el.remove();
 }
 async function selDownload(){
@@ -581,7 +613,7 @@ async function findSubs(f){
   let c=shown.filter(near);
   if(!c.length&&f.parents&&f.parents[0]){
     const a=accounts.find(x=>x.email===f.acc);
-    if(a&&a.exp>Date.now()){
+    if(a&&!isTgAcc(a)&&a.exp>Date.now()){
       try{
         const q="'"+f.parents[0]+"' in parents and trashed=false and (name contains '.srt' or name contains '.vtt')";
         const r=await fetch('https://www.googleapis.com/drive/v3/files?pageSize=100&fields='+encodeURIComponent('files(id,name,mimeType,size)')+'&q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+a.token}});
@@ -599,8 +631,10 @@ async function subLoad(i){
     try{
       if(t.cues)subCues=t.cues;
       else{
-        const r=await fetch(mediaUrl({id:t.id}),{headers:{Authorization:'Bearer '+(a?a.token:'')}});if(!r.ok)throw new Error('HTTP '+r.status);
-        t.cues=parseSub(decodeSub(await r.arrayBuffer()));if(my!==pid)return;subCues=t.cues;
+        let ab;
+        if(isTgAcc(a))ab=await (await tgBlob({id:t.id,mimeType:'text/plain'})).arrayBuffer();
+        else{const r=await fetch(mediaUrl({id:t.id}),{headers:{Authorization:'Bearer '+(a?a.token:'')}});if(!r.ok)throw new Error('HTTP '+r.status);ab=await r.arrayBuffer()}
+        t.cues=parseSub(decodeSub(ab));if(my!==pid)return;subCues=t.cues;
       }
       if(!subCues.length)say('Subtitle tidak terbaca atau kosong.');
     }catch(e){say('Gagal memuat subtitle: '+e.message)}
@@ -694,6 +728,231 @@ async function checkUpdate(manual){
   }catch(e){if(manual)$('updinfo').textContent='Gagal memeriksa: '+e.message}
 }
 
+/* ---------- Telegram (MTProto lewat GramJS; pustaka dimuat hanya saat dipakai) ---------- */
+const TG_STORE='dg_tg',TG_REQ=524288,TG_PART=524288;
+let tgc=null,tgMe=null,tgCfg=null,tgAcc=null,tgNeedPw=false,tgPhone='',tgHash='',tgPeers=new Map(),tgMsgs=new Map(),tgUps=[],tgUpKey='me',tgUpBusy=false,tgDlgs=[];
+const isTgId=id=>String(id).startsWith('tg_');
+const isTgAcc=a=>!!a&&a.kind==='tg';
+const tgKey=id=>String(id).replace('-','n');
+const tgUnkey=k=>k==='me'?'me':String(k).replace(/^n/,'-');
+const tmsg=t=>{$('tgmsg').textContent=t||''};
+function tgErr(e){
+  const m=String(e&&(e.errorMessage||e.message)||e);
+  const map={PHONE_CODE_INVALID:'Kode salah.',PHONE_CODE_EXPIRED:'Kode kedaluwarsa. Kirim ulang kode.',PASSWORD_HASH_INVALID:'Sandi dua langkah salah.',PHONE_NUMBER_INVALID:'Nomor HP tidak valid.',API_ID_INVALID:'api_id atau api_hash salah.',PHONE_NUMBER_BANNED:'Nomor ini dibatasi Telegram.',FLOOD:'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',AUTH_KEY_UNREGISTERED:'Sesi Telegram berakhir. Masuk lagi.'};
+  for(const k in map)if(m.includes(k))return map[k];
+  return m;
+}
+function tgLoadLib(){
+  if(window.GramJS)return Promise.resolve(window.GramJS);
+  return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vendor/gramjs.js';sc.onload=()=>window.GramJS?res(window.GramJS):rej(new Error('Pustaka Telegram tidak valid'));sc.onerror=()=>rej(new Error('Pustaka Telegram gagal dimuat (periksa koneksi)'));document.head.appendChild(sc)});
+}
+async function tgSaveCfg(){if(!key||!tgCfg)return;const k=key,p=JSON.stringify(tgCfg);try{localStorage.setItem(TG_STORE,await seal(k,p))}catch(e){}}
+async function tgRestoreCfg(){try{const d=localStorage.getItem(TG_STORE);tgCfg=d?JSON.parse(await unseal(key,d)):null}catch(e){tgCfg=null}}
+async function tgMake(){
+  const G=await tgLoadLib();
+  tgc=new G.TelegramClient(new G.StringSession(tgCfg.session||''),+tgCfg.apiId,String(tgCfg.apiHash),{connectionRetries:3,useWSS:true,floodSleepThreshold:60,deviceModel:'Drive Gabungan',appVersion:'1.0',langCode:'id'});
+  return G;
+}
+function tgDisconnect(){
+  tgUps.forEach(u=>{try{u.ctl&&u.ctl.abort()}catch(e){}});tgUps=[];
+  try{if(tgc)tgc.disconnect()}catch(e){}
+  tgc=null;tgMe=null;tgCfg=null;tgAcc=null;tgPeers.clear();tgMsgs.clear();tgDlgs=[];tgNeedPw=false;tgPhone='';tgHash='';
+}
+async function tgConnect(){
+  if(!tgCfg||!tgCfg.session)return;
+  try{
+    await tgMake();await tgc.connect();
+    if(!(await tgc.checkAuthorization())){tgCfg.session='';await tgSaveCfg();tgc=null;drawTgSheet();say('Sesi Telegram berakhir. Masuk lagi di ✈️ Telegram.');return}
+    await tgReady();
+  }catch(e){tgMe=null;say('Telegram gagal tersambung: '+tgErr(e))}
+}
+async function tgReady(){
+  tgMe=await tgc.getMe();
+  tgAcc={email:'tg:'+tgMe.id,kind:'tg',token:'tg',exp:Number.MAX_SAFE_INTEGER,quota:{usage:'0',limit:'0'}};
+  accounts=accounts.filter(a=>a.kind!=='tg');accounts.push(tgAcc);
+  try{const ds=await tgc.getDialogs({limit:200});ds.forEach(d=>{const e=d.inputEntity||d.entity;if(e)tgPeers.set(tgKey(d.id),e)})}catch(e){}
+  drawAccounts();drawTgSheet();if(valid().length)load();
+}
+function tgOpen(){drawTgSheet();sheet('tgsheet')}
+function drawTgSheet(){
+  const on=!!(tgc&&tgMe);
+  $('tgLogin').style.display=on?'none':'flex';$('tgIn').style.display=on?'flex':'none';
+  $('tgInfo').textContent=on?'Tersambung'+(hideEmail?'':' sebagai '+(tgMe.firstName||'')+'')+'. Baca dan unggah file lewat chat yang dipilih.':(tgCfg&&tgCfg.session?'Menyambung…':'Masuk dengan akun Telegram Anda.');
+  if(on){
+    const cs=tgCfg.chats||[];
+    $('tgchats').innerHTML=cs.map(c=>`<span class="chip on" style="margin:2px">${esc(c.title)}</span>`).join('');
+    $('tgtarget').innerHTML=cs.map(c=>`<option value="${esc(tgKey(c.id))}"${tgKey(c.id)===tgUpKey?' selected':''}>${esc(c.title)}</option>`).join('');
+    drawTgUps();
+  }
+}
+async function tgSendCode(){
+  const apiId=+$('tgapi').value.trim(),apiHash=$('tgash').value.trim(),phone=$('tgph').value.replace(/[\s()-]/g,'');
+  if(!apiId||apiHash.length<16||!/^\+?\d{6,15}$/.test(phone))return tmsg('Isi api_id, api_hash, dan nomor HP (format +62…).');
+  tmsg('Menyambung ke Telegram…');
+  try{
+    tgCfg={apiId,apiHash,session:'',chats:[{id:'me',title:'Saved Messages'}]};
+    await tgMake();await tgc.connect();
+    const r=await tgc.sendCode({apiId,apiHash},phone);
+    tgPhone=phone;tgHash=r.phoneCodeHash;tgNeedPw=false;$('tgstep2').style.display='flex';
+    tmsg(r.isCodeViaApp?'Kode dikirim ke aplikasi Telegram Anda.':'Kode dikirim lewat SMS.');
+  }catch(e){tmsg(tgErr(e))}
+}
+async function tgSignIn(){
+  const G=window.GramJS;if(!tgc||!tgHash)return tmsg('Kirim kode dulu.');
+  try{
+    if(!tgNeedPw){
+      try{await tgc.invoke(new G.Api.auth.SignIn({phoneNumber:tgPhone,phoneCodeHash:tgHash,phoneCode:$('tgcode').value.trim()}))}
+      catch(e){if(e.errorMessage==='SESSION_PASSWORD_NEEDED'){tgNeedPw=true;$('tgpwbox').style.display='block';return tmsg('Akun memakai verifikasi dua langkah. Isi sandinya lalu tekan Masuk.')}throw e}
+    }else{
+      let last=null;
+      await tgc.signInWithPassword({apiId:tgCfg.apiId,apiHash:tgCfg.apiHash},{password:async()=>$('tgpw').value,onError:async e=>{last=e;return true}}).catch(e=>{throw last||e});
+    }
+    tgCfg.session=tgc.session.save();await tgSaveCfg();
+    ['tgcode','tgpw','tgapi','tgash','tgph'].forEach(i=>$(i).value='');$('tgstep2').style.display='none';$('tgpwbox').style.display='none';tgNeedPw=false;
+    await tgReady();tmsg('Tersambung.');
+  }catch(e){tmsg(tgErr(e))}
+}
+async function tgLogout(){
+  if(!confirm('Keluar dari Telegram di aplikasi ini? Sesi akan dicabut di Telegram.'))return;
+  try{if(tgc)await tgc.invoke(new window.GramJS.Api.auth.LogOut())}catch(e){}
+  try{localStorage.removeItem(TG_STORE)}catch(e){}
+  accounts=accounts.filter(a=>a.kind!=='tg');tgDisconnect();drawAccounts();drawTgSheet();load();tmsg('Sudah keluar.');
+}
+async function tgPickChats(){
+  tmsg('Memuat daftar chat…');
+  try{
+    const ds=await tgc.getDialogs({limit:200});
+    tgDlgs=ds.map(d=>({id:String(d.id),title:d.title||d.name||'Tanpa nama'}));
+    ds.forEach(d=>{const e=d.inputEntity||d.entity;if(e)tgPeers.set(tgKey(d.id),e)});
+    const sel=new Set((tgCfg.chats||[]).map(c=>String(c.id)));
+    $('tgdlg').innerHTML=tgDlgs.map((d,i)=>`<label class="chk"><input type="checkbox" data-i="${i}"${sel.has(d.id)?' checked':''}> ${esc(d.title)}</label>`).join('');
+    $('tgpick').style.display='flex';tmsg('');
+  }catch(e){tmsg(tgErr(e))}
+}
+async function tgSavePick(){
+  const chosen=[...$('tgdlg').querySelectorAll('input:checked')].map(x=>tgDlgs[+x.dataset.i]).filter(Boolean).map(d=>({id:d.id,title:d.title}));
+  tgCfg.chats=[{id:'me',title:'Saved Messages'}].concat(chosen.slice(0,100));await tgSaveCfg();
+  $('tgpick').style.display='none';drawTgSheet();if(!path.length)load();
+}
+async function tgPeer(k){
+  const G=window.GramJS;
+  if(k==='me')return new G.Api.InputPeerSelf();
+  let e=tgPeers.get(k);if(e)return e;
+  e=await tgc.getInputEntity(G.bigInt(tgUnkey(k)));tgPeers.set(k,e);return e;
+}
+function tgExt(m){return({'video/mp4':'.mp4','video/x-matroska':'.mkv','video/webm':'.webm','audio/mpeg':'.mp3','audio/ogg':'.ogg','audio/mp4':'.m4a','application/pdf':'.pdf','image/jpeg':'.jpg','image/png':'.png','application/x-subrip':'.srt'})[m]||''}
+function tgFile(m,a,chatKey){
+  if(!m||!m.media)return null;let name,mime,size;
+  if(m.document){const d=m.document;mime=d.mimeType||'application/octet-stream';size=+d.size||0;const at=(d.attributes||[]).find(x=>x&&x.fileName);name=at?at.fileName:'Berkas_'+m.id+tgExt(mime)}
+  else if(m.photo){mime='image/jpeg';const sz=(m.photo.sizes||[]).map(x=>x.size||(x.sizes?Math.max(...x.sizes):0)).filter(Boolean);size=sz.length?Math.max(...sz):0;name='Foto_'+m.id+'.jpg'}
+  else return null;
+  const id='tg_'+chatKey+'_'+m.id;
+  if(tgMsgs.size>600)tgMsgs.delete(tgMsgs.keys().next().value);
+  tgMsgs.set(id,m);
+  return{id,name,mimeType:mime,size:String(size),modifiedTime:new Date((+m.date||0)*1000).toISOString(),acc:a.email};
+}
+async function tgMedia(a,peerKey,chatKey,tok,q){
+  const peer=await tgPeer(peerKey);let off=+tok||0,last=0,tries=0,more=true;const out=[];
+  while(out.length<30&&tries<3&&more){
+    tries++;
+    const ms=await tgc.getMessages(peer,Object.assign({limit:100,offsetId:off},q?{search:q}:{}));
+    for(const m of ms){last=m.id;const f=tgFile(m,a,chatKey);if(f)out.push(f)}
+    more=ms.length>=100;off=last;
+  }
+  nextTok[a.email]=more&&last?String(last):'';
+  return out;
+}
+async function tgFetchPage(a,tok){
+  if(!tgc||!tgMe)throw new Error('Telegram belum tersambung');
+  const q=$('q').value.trim(),srch=!!(q||flt),inChat=path.length&&path[0].acc===a.email;
+  if(tab==='home'&&!inChat&&!srch)return tgMedia(a,'me','me',tok,'');
+  if(!inChat){
+    nextTok[a.email]='';if(tab!=='files')return[];
+    const ql=q.toLowerCase();
+    return(tgCfg.chats||[]).filter(c=>!ql||String(c.title).toLowerCase().includes(ql)).map(c=>({id:'tgc_'+tgKey(c.id),name:c.title,mimeType:'application/vnd.google-apps.folder',modifiedTime:new Date().toISOString(),acc:a.email}));
+  }
+  const k=path[0].id.replace(/^tgc_/,'');
+  return tgMedia(a,k,k,tok,q);
+}
+async function tgGetMsg(id){
+  let m=tgMsgs.get(id);if(m)return m;
+  const r=/^tg_(me|n?\d+)_(\d+)$/.exec(id);if(!r)throw new Error('ID Telegram tidak valid');
+  if(!tgc)throw new Error('Telegram belum tersambung');
+  const ms=await tgc.getMessages(await tgPeer(r[1]),{ids:[+r[2]]});m=ms&&ms[0];
+  if(!m||!m.media)throw new Error('Pesan tidak ditemukan');tgMsgs.set(id,m);return m;
+}
+async function tgChunk(id,off,len){
+  const G=window.GramJS,m=await tgGetMsg(id),size=+((m.document&&m.document.size)||0);
+  const parts=[];let n=0;
+  for await(const c of tgc.iterDownload({file:m.media,offset:G.bigInt(off),limit:Math.ceil(len/TG_REQ),requestSize:TG_REQ,fileSize:G.bigInt(size)})){parts.push(c);n+=c.length;if(n>=len)break}
+  const out=new Uint8Array(Math.min(n,len));let p=0;
+  for(const c of parts){const take=Math.min(c.length,out.length-p);out.set(c.subarray(0,take),p);p+=take;if(p>=out.length)break}
+  return out;
+}
+async function tgBlob(f){
+  const m=await tgGetMsg(f.id),buf=await tgc.downloadMedia(m,{});
+  return new Blob([buf],{type:f.mimeType||''});
+}
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',async e=>{
+  const d=e.data;if(!d||d.dg!=='tg')return;const port=e.ports&&e.ports[0];if(!port)return;
+  try{
+    if(!tgc||!tgMe)throw new Error('Telegram belum tersambung');
+    const b=await tgChunk(d.id,d.off,d.len),ab=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+    port.postMessage({ok:1,buf:ab},[ab]);
+  }catch(err){port.postMessage({ok:0,err:String(err&&err.message||err)})}
+});
+/* ---- unggah ke Telegram (dipotong 512 KB, tanpa memuat seluruh file ke memori) ---- */
+function tgUpBtn(){const b=$('upb');if(!b)return;const a=path.length&&accounts.find(x=>x.email===path[0].acc);b.style.display=a&&isTgAcc(a)&&tgMe?'':'none'}
+function tgUploadHere(){if(path.length&&isTgAcc(accounts.find(a=>a.email===path[0].acc)))tgUpKey=path[0].id.replace(/^tgc_/,'');drawTgSheet();$('tgtarget').value=tgUpKey;$('tgfile').click()}
+function drawTgUps(){
+  $('tgup').innerHTML=tgUps.slice(-8).map(u=>`<div class="fi"><div class="fb"><div class="fn">${esc(u.name)}</div><div class="fm"><span>${fmt(u.size)}</span><span>•</span><span>${u.state==='run'?Math.round(u.p*100)+'%':u.state==='ok'?'selesai':u.state==='err'?esc(u.err||'gagal'):'antre'}</span></div></div>${u.state==='run'||u.state==='wait'?`<button class="ib sm" onclick="tgUpCancel(${tgUps.indexOf(u)})" aria-label="Batalkan">✕</button>`:''}</div>`).join('');
+}
+function tgUpCancel(i){const u=tgUps[i];if(!u)return;try{u.ctl.abort()}catch(e){}if(u.state==='wait'){u.state='err';u.err='dibatalkan';delete u.file;drawTgUps()}}
+function tgUploadPick(inp){
+  const fs=[...(inp.files||[])];inp.value='';const k=$('tgtarget').value||tgUpKey;
+  fs.forEach(f=>tgUps.push({name:f.name,size:f.size,file:f,key:k,p:0,state:'wait',ctl:new AbortController()}));
+  drawTgUps();tgUpRun();
+}
+async function tgUploadFile(file,peerKey,onProg,signal){
+  const G=window.GramJS,size=file.size,max=(tgMe&&tgMe.premium?4000:2000)*1024*1024;
+  if(!size)throw new Error('File kosong.');
+  if(size>max)throw new Error('File melebihi batas '+fmt(max)+' untuk akun ini.');
+  const big=size>10*1024*1024,parts=Math.ceil(size/TG_PART);
+  const fid=G.helpers.readBigIntFromBuffer(G.helpers.generateRandomBytes(8),true,true);
+  let next=0,done=0,err=null;
+  const worker=async()=>{
+    while(next<parts&&!err){
+      if(signal&&signal.aborted){err=new Error('Dibatalkan');return}
+      const i=next++;
+      try{
+        const bytes=(G.Buffer||window.Buffer).from(new Uint8Array(await file.slice(i*TG_PART,Math.min(size,(i+1)*TG_PART)).arrayBuffer()));
+        const ok=await tgc.invoke(big?new G.Api.upload.SaveBigFilePart({fileId:fid,filePart:i,fileTotalParts:parts,bytes}):new G.Api.upload.SaveFilePart({fileId:fid,filePart:i,bytes}));
+        if(!ok)throw new Error('Telegram menolak bagian '+(i+1));
+      }catch(e){err=err||e;return}
+      done++;if(onProg)onProg(done/parts);
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  if(err)throw err;
+  if(signal&&signal.aborted)throw new Error('Dibatalkan');
+  const inputFile=big?new G.Api.InputFileBig({id:fid,parts,name:file.name}):new G.Api.InputFile({id:fid,parts,name:file.name,md5Checksum:''});
+  const media=new G.Api.InputMediaUploadedDocument({file:inputFile,mimeType:file.type||'application/octet-stream',attributes:[new G.Api.DocumentAttributeFilename({fileName:file.name})],forceFile:true});
+  await tgc.invoke(new G.Api.messages.SendMedia({peer:await tgPeer(peerKey),media,message:'',randomId:G.helpers.generateRandomBigInt()}));
+}
+async function tgUpRun(){
+  if(tgUpBusy)return;tgUpBusy=true;let any=false;
+  try{
+    for(;;){
+      const u=tgUps.find(x=>x.state==='wait');if(!u)break;
+      u.state='run';drawTgUps();
+      try{await tgUploadFile(u.file,u.key,p=>{u.p=p;drawTgUps()},u.ctl.signal);u.state='ok';u.p=1;any=true;say('Terunggah ke Telegram: '+u.name);tmsg('Terunggah: '+u.name)}
+      catch(e){u.state='err';u.err=(/Dibatalkan/.test(e.message)||e.name==='AbortError')?'dibatalkan':tgErr(e)}
+      delete u.file;drawTgUps();
+    }
+  }finally{tgUpBusy=false}
+  if(any&&tgAcc&&((path.length&&path[0].acc===tgAcc.email)||tab==='home'))load();
+}
+
 /* ---------- Penyimpanan: file terbesar dan duplikat (hanya baca) ---------- */
 const STMINS=[[1,'≥ 1 MB'],[10,'≥ 10 MB'],[100,'≥ 100 MB']];
 const st={min:10,files:[],run:0,tab:'big',err:[],n:0,busy:false,scanned:false};
@@ -739,7 +998,7 @@ async function storAcc(a,minB,my){
   }
 }
 async function storScan(){
-  let v=valid();if(accSel)v=v.filter(a=>a.email===accSel);
+  let v=valid().filter(a=>!isTgAcc(a));if(accSel)v=v.filter(a=>a.email===accSel);
   if(!v.length){$('stprog').textContent='Belum ada akun yang tersambung.';return}
   const my=++st.run;st.files=[];st.err=[];st.n=0;st.busy=true;st.scanned=true;$('stprog').textContent='Memindai…';drawStor();
   await Promise.all(v.map(a=>storAcc(a,st.min*1048576,my)));
@@ -849,8 +1108,8 @@ async function bioUnlock(auto){
 /* ---------- ganti sandi ---------- */
 function pmsg(t){$('pwmsg').textContent=t||''}
 async function sealAll(k){
-  return{dg_data:await seal(k,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))),
-    dg_sbs:sbSess?await seal(k,JSON.stringify(sbSess)):null,dg_hist:await seal(k,JSON.stringify(hist)),dg_pos:await seal(k,JSON.stringify(pos)),dg_fav:await seal(k,JSON.stringify(fav))};
+  return{dg_data:await seal(k,JSON.stringify(accounts.filter(a=>a.kind!=='tg').map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))),
+    dg_sbs:sbSess?await seal(k,JSON.stringify(sbSess)):null,dg_hist:await seal(k,JSON.stringify(hist)),dg_pos:await seal(k,JSON.stringify(pos)),dg_fav:await seal(k,JSON.stringify(fav)),dg_tg:tgCfg?await seal(k,JSON.stringify(tgCfg)):null};
 }
 async function changeAppPw(){
   const o=$('po').value,a=$('pn1').value,b=$('pn2').value;pmsg('');
@@ -949,6 +1208,7 @@ function setTab(t){
 const NAV_ICO={home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',star:'<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',shared:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.8 5 4.5"/></svg>',files:'<svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'};
 function drawNav(){$('bn').querySelector('.in').innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="setTab('${t[0]}')"><span class="pill">${NAV_ICO[t[0]]}</span>${t[0]==='files'?'File':t[1]}</button>`).join('')}
 function drawBC(){
+  tgUpBtn();
   if($('q').value.trim()||flt){$('bc').innerHTML='<button class="cur">Hasil pencarian</button>';return}
   const root=TABS.find(t=>t[0]===tab)[1];
   let h=`<button class="${path.length?'':'cur'}" onclick="goPath(0)">${esc(root)}</button>`;
@@ -971,7 +1231,7 @@ function saveCid(){
 /* ---------- akun ---------- */
 async function persist(){
   if(!key)return;
-  try{localStorage.setItem('dg_data',await seal(key,JSON.stringify(accounts.map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))))}catch(e){}
+  try{localStorage.setItem('dg_data',await seal(key,JSON.stringify(accounts.filter(a=>a.kind!=='tg').map(a=>({email:a.email,token:a.token,exp:a.exp,quota:a.quota,n:a.n})))))}catch(e){}
 }
 async function restore(){
   try{const d=localStorage.getItem('dg_data');if(d){const arr=JSON.parse(await unseal(key,d));accounts=arr.filter(a=>a&&a.email&&a.token&&a.quota);let mx=Math.max(0,...accounts.map(a=>a.n||0));accounts.forEach(a=>{if(!a.n)a.n=++mx})}}catch(e){}
@@ -1008,13 +1268,16 @@ function rm(i){
 function selAcc(i){const a=accounts[i];if(!a)return;accSel=accSel===a.email?'':a.email;drawAccounts();drawChips();closeSheets();load()}
 function clearAcc(){accSel='';drawAccounts();drawChips();load()}
 function drawAccounts(){
-  const tu=accounts.reduce((s,a)=>s+(+a.quota.usage||0),0);
-  const lim=accounts.length&&accounts.every(a=>+a.quota.limit>0)?accounts.reduce((s,a)=>s+(+a.quota.limit),0):0;
-  $('tot').textContent=accounts.length?fmt(tu,'0 B'):'—';
+  const ga=accounts.filter(a=>a.kind!=='tg');
+  const tu=ga.reduce((s,a)=>s+(+a.quota.usage||0),0);
+  const lim=ga.length&&ga.every(a=>+a.quota.limit>0)?ga.reduce((s,a)=>s+(+a.quota.limit),0):0;
+  $('tot').textContent=ga.length?fmt(tu,'0 B'):'—';
   $('totbar').style.width=lim?Math.min(100,tu/lim*100)+'%':'0%';
-  $('totsub').textContent=accounts.length?accounts.length+' akun'+(lim?' • kapasitas '+fmt(lim):''):'Belum ada akun. Tekan “Tambah akun”.';
+  $('totsub').textContent=ga.length?ga.length+' akun'+(lim?' • kapasitas '+fmt(lim):''):'Belum ada akun. Tekan “Tambah akun”.';
   $('accs').innerHTML=accounts.map((a,i)=>{
-    const u=+a.quota.usage||0,l=+a.quota.limit||0,exp=a.exp<=Date.now(),c=COLORS[i%COLORS.length];
+    const c=COLORS[i%COLORS.length];
+    if(a.kind==='tg')return `<div class="ac${accSel===a.email?' sel':''}" style="--c:${c}" onclick="selAcc(${i})"><div class="av">✈</div><div class="ai"><b>Telegram</b><span class="mut">${tgMe?'tersambung':'menyambung…'}</span></div><div class="aa"><button class="chip" onclick="event.stopPropagation();tgOpen()">Kelola</button></div></div>`;
+    const u=+a.quota.usage||0,l=+a.quota.limit||0,exp=a.exp<=Date.now();
     return `<div class="ac${accSel===a.email?' sel':''}" style="--c:${c}" onclick="selAcc(${i})"><div class="av">${esc(hideEmail?String(a.n||i+1):a.email[0].toUpperCase())}</div><div class="ai"><b>${esc(short(a.email))}</b><span class="mut">${exp?'perlu sambung ulang':fmt(u,'0 B')+(l?' / '+fmt(l):'')}</span><div class="bar2"><i style="width:${l?Math.min(100,u/l*100):0}%"></i></div></div><div class="aa">${exp?`<button class="chip p" onclick="event.stopPropagation();reconnect(${i})">Sambung</button>`:''}<button class="chip" onclick="event.stopPropagation();rm(${i})">Lepas</button></div></div>`;
   }).join('')||'<div class="mut" style="padding:8px 2px">Belum ada akun terhubung.</div>';
 }
@@ -1130,9 +1393,11 @@ function queryFor(a){
 function targets(){
   let v=valid();if(accSel)v=v.filter(a=>a.email===accSel);
   if(path.length&&!($('q').value.trim()||flt))v=v.filter(a=>a.email===path[0].acc);
+  if(tab==='star'||tab==='shared')v=v.filter(a=>!isTgAcc(a));
   return v;
 }
 async function fetchPage(a,tok){
+  if(isTgAcc(a))return tgFetchPage(a,tok);
   let u='https://www.googleapis.com/drive/v3/files?pageSize=50&orderBy='+encodeURIComponent(orderParam())+'&fields=nextPageToken,files(id,name,mimeType,size,quotaBytesUsed,modifiedTime,createdTime,parents)&q='+encodeURIComponent(queryFor(a));
   if(tok)u+='&pageToken='+encodeURIComponent(tok);
   const d=await api(u,a.token);nextTok[a.email]=d.nextPageToken||'';
@@ -1220,7 +1485,7 @@ async function playF(f){
   { const L=shown.filter(x=>!isF(x)),pi=L.findIndex(x=>x.id===f.id&&x.acc===f.acc);
     $('pt').textContent=f.name+(pi>=0&&L.length>1?'  ('+(pi+1)+'/'+L.length+(Object.values(nextTok).some(Boolean)?'+':'')+')':'') }
   const m=f.mimeType||'',isMedia=m.startsWith('video/')||m.startsWith('audio/'),isImg=m.startsWith('image/');
-  $('pdl').style.display=isMedia?'inline-block':'none';$('psv').style.display=dlOn?'inline-block':'none';
+  $('pdl').style.display=isMedia&&!isTgAcc(a)?'inline-block':'none';$('psv').style.display=dlOn?'inline-block':'none';
   $('pip').style.display=(isMedia&&document.pictureInPictureEnabled)?'':'none';
   if(isImg){$('pw').classList.add('img');showImage(f,a);return}
   if(!isMedia){V.style.display='none';$('pw').classList.add('doc');$('pph').style.display='flex';$('pph').innerHTML='<div class="big">'+ico(m)+'</div><div>'+esc(f.name)+'</div>';$('pm').textContent='Jenis file ini tidak bisa dibuka di dalam aplikasi.'+(dlOn?' Gunakan tombol Unduh.':'');return}
@@ -1244,9 +1509,10 @@ async function showImage(f,a){
   if(size>60*1024*1024){$('pm').textContent='Gambar '+fmt(size)+' terlalu besar untuk ditampilkan.'+(dlOn?' Gunakan Unduh.':'');return}
   $('pm').textContent='Memuat gambar…';ctl=new AbortController();
   try{
-    const r=await fetch(mediaUrl(f),{headers:{Authorization:'Bearer '+a.token},signal:ctl.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const b=await r.blob();if(my!==pid)return;
+    let b;
+    if(isTgAcc(a))b=await tgBlob(f);
+    else{const r=await fetch(mediaUrl(f),{headers:{Authorization:'Bearer '+a.token},signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);b=await r.blob()}
+    if(my!==pid)return;
     curUrl=URL.createObjectURL(b);const im=$('pimg');im.src=curUrl;im.style.display='block';$('pm').textContent='';
   }catch(e){if(my===pid)$('pm').textContent='Gagal memuat gambar ('+e.message+').'}
 }
@@ -1260,6 +1526,7 @@ async function saveFile(){
     dlTrigger(f,a);
     $('pm').textContent='Unduhan dimulai. Pantau di notifikasi unduhan.';return;
   }
+  if(isTgAcc(a)){say('Muat ulang aplikasi sekali agar unduhan Telegram aktif.');return}
   let url,MAX=300*1024*1024;
   if(gapps){url='https://www.googleapis.com/drive/v3/files/'+f.id+'/export?mimeType=application%2Fpdf';MAX=10*1024*1024}
   else{url=mediaUrl(f);const size=+f.size||0;if(size>MAX){$('pm').textContent='File '+fmt(size)+' terlalu besar. Muat ulang aplikasi sekali agar unduhan streaming aktif.';return}}

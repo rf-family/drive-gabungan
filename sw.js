@@ -1,5 +1,5 @@
 // Service Worker: (1) streaming video Drive dengan header Authorization + Range, (2) cache cangkang aplikasi
-const CACHE='dg-v8',MEDIA='dg-media',PIN='dg-pin',PIDX='https://cache.local/_pinidx',CH=2*1024*1024,TTL=7*86400e3,IDX='https://cache.local/_index',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='dg-v9',MEDIA='dg-media',PIN='dg-pin',PIDX='https://cache.local/_pinidx',CH=2*1024*1024,TTL=7*86400e3,IDX='https://cache.local/_index',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}).then(()=>self.skipWaiting()));
 });
@@ -33,12 +33,20 @@ async function stream(req,u,id){
   if(start>=size)return new Response('',{status:416,headers:{'Content-Range':'bytes */'+size}});
   end=Math.min(end,start+16*1024*1024-1);
   const limit=+u.searchParams.get('c')||0;
-  if(limit>0||await isPinned(id))return cachedStream(id,tok,size,type,start,end,limit);
+  if(limit>0||isTg(id)||await isPinned(id))return cachedStream(id,tok,size,type,start,end,limit);
   const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+start+'-'+end}});
   if(res.status!==206&&res.status!==200)return new Response('Drive HTTP '+res.status,{status:res.status});
   return new Response(res.body,{status:206,headers:{'Content-Type':type,'Content-Length':String(end-start+1),'Content-Range':'bytes '+start+'-'+end+'/'+size,'Accept-Ranges':'bytes'}});
 }
 async function download(u,id){
+  if(isTg(id)){
+    const size=+u.searchParams.get('s')||0,name=u.searchParams.get('n')||'file';
+    if(!size)return new Response('Parameter kurang',{status:400});
+    const total=Math.ceil(size/CH);let i=0;
+    const body=new ReadableStream({async pull(c){try{if(i>=total){c.close();return}c.enqueue(await getChunk(id,i,'tg',size,0));i++;if(i>=total)c.close()}catch(e){c.error(e)}}});
+    const ascii=name.replace(/[^\x20-\x7e]/g,'_').replace(/["\\]/g,'_');
+    return new Response(body,{status:200,headers:{'Content-Type':'application/octet-stream','Content-Length':String(size),'Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+ascii+'"; filename*=UTF-8\'\''+encodeURIComponent(name).replace(/[\'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase())}});
+  }
   const tok=u.searchParams.get('t'),name=u.searchParams.get('n')||'file',exp=u.searchParams.get('e');
   if(!tok)return new Response('Parameter kurang',{status:400});
   const url=exp?'https://www.googleapis.com/drive/v3/files/'+id+'/export?mimeType='+encodeURIComponent(exp):'https://www.googleapis.com/drive/v3/files/'+id+'?alt=media';
@@ -86,12 +94,7 @@ function getChunk(id,i,tok,size,limit){
       serial(async()=>{const x=await loadIdx(c),m=x.c[key];if(m&&Date.now()-m[1]>60000){m[1]=Date.now();await saveIdx(c,x)}});
       return b;
     }
-    const s=i*CH,e=Math.min(s+CH-1,size-1),t0=Date.now();
-    const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+s+'-'+e}});
-    if(res.status!==206&&res.status!==200){const er=new Error('Drive HTTP '+res.status);er.status=res.status;throw er}
-    const b=new Uint8Array(await res.arrayBuffer());
-    noteSpeed(t0,Date.now(),b.length);
-    if(b.length!==e-s+1){const er=new Error('Potongan tidak lengkap');er.status=502;throw er}
+    const b=await netChunk(id,i,tok,size);
     if(limit>0)await serial(async()=>{
       const x=await loadIdx(c),now=Date.now();
       if(x.c[key]){x.n-=x.c[key][0];delete x.c[key]}
@@ -132,8 +135,25 @@ async function cachedStream(id,tok,size,type,start,end,limit){
 async function isPinned(id){try{const c=await caches.open(PIN),r=await c.match(PIDX);if(!r)return false;const x=await r.json();return !!x[id]}catch(e){return false}}
 async function pinLoad(c){try{const r=await c.match(PIDX);if(r)return await r.json()}catch(e){}return{}}
 async function pinSave(c,x){await c.put(PIDX,new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}))}
+const isTg=id=>String(id).startsWith('tg_');
+/* Telegram: potongan diambil oleh halaman aplikasi (GramJS) lewat MessageChannel */
+async function tgBridge(id,off,len){
+  const cs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const c=cs.find(x=>x.visibilityState==='visible')||cs[0];
+  if(!c){const er=new Error('Aplikasi tidak terbuka');er.status=503;throw er}
+  return new Promise((res,rej)=>{
+    const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.onmessage=null;const er=new Error('Telegram tidak merespons');er.status=504;rej(er)},90000);
+    ch.port1.onmessage=e=>{clearTimeout(t);const d=e.data;if(d&&d.ok)res(new Uint8Array(d.buf));else{const er=new Error((d&&d.err)||'Telegram gagal');er.status=502;rej(er)}};
+    c.postMessage({dg:'tg',id,off,len},[ch.port2]);
+  });
+}
 async function netChunk(id,i,tok,size){
   const s=i*CH,e=Math.min(s+CH-1,size-1),t0=Date.now();
+  if(isTg(id)){
+    const b=await tgBridge(id,s,e-s+1);noteSpeed(t0,Date.now(),b.length);
+    if(b.length!==e-s+1){const er=new Error('Potongan tidak lengkap');er.status=502;throw er}
+    return b;
+  }
   const res=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:{Authorization:'Bearer '+tok,Range:'bytes='+s+'-'+e}});
   if(res.status!==206&&res.status!==200){const er=new Error('Drive HTTP '+res.status);er.status=res.status;throw er}
   const b=new Uint8Array(await res.arrayBuffer());

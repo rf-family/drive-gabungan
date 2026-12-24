@@ -2,3 +2,11 @@ twa/signing.keystore
 twa/app/
 twa/build/
 twa/.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.keystore
+android/*.jks
+xdrive.apk

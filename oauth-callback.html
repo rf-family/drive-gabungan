@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>Kembali ke xDrive…</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0b0d12; color: #eef0f6; font: 15px/1.5 system-ui, -apple-system, sans-serif; padding: 24px; text-align: center; }
+  .card { max-width: 360px; background: #14171f; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 24px; }
+  a.btn { display: inline-block; margin-top: 14px; padding: 12px 20px; border-radius: 12px;
+          background: linear-gradient(135deg, #6d7cff, #35c7ff); color: #fff; text-decoration: none; font-weight: 600; }
+  p { color: #8b91a3; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Mengalihkan ke xDrive…</h2>
+  <p id="msg">Jika aplikasi tidak terbuka otomatis, tekan tombol di bawah.</p>
+  <a id="go" class="btn" href="#">Buka xDrive</a>
+</div>
+<script>
+(function(){
+  var q = location.search || '';
+  var h = location.hash || '';
+  var target = 'io.github.xdrive://oauth' + q + h;
+  var a = document.getElementById('go');
+  a.href = target;
+  if (!q && !h) {
+    document.getElementById('msg').textContent = 'Tidak ada parameter OAuth yang diterima.';
+    return;
+  }
+  setTimeout(function(){ location.replace(target); }, 150);
+})();
+</script>
+</body>
+</html>

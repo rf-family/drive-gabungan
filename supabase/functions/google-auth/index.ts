@@ -82,7 +82,8 @@ Deno.serve(async (req) => {
       case 'exchange': {
         const code = String(body.code ?? '')
         if (!code) return json({ error: 'code kosong' }, 400)
-        const { ok, t } = await googleToken({ code, redirect_uri: 'postmessage', grant_type: 'authorization_code' })
+        const redirectUri = String(body.redirect_uri ?? 'postmessage') || 'postmessage'
+        const { ok, t } = await googleToken({ code, redirect_uri: redirectUri, grant_type: 'authorization_code' })
         if (!ok) return json({ error: 'Google: ' + (t.error_description || t.error) }, 400)
         const ui = await (await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
           headers: { Authorization: 'Bearer ' + t.access_token },

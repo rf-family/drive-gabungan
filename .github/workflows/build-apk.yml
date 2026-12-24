@@ -1,4 +1,4 @@
-name: Build APK (TWA)
+name: Build APK (Native)
 
 on:
   workflow_dispatch:
@@ -16,7 +16,6 @@ concurrency:
 
 permissions:
   contents: write
-  pages: read
 
 jobs:
   apk:
@@ -24,75 +23,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tunggu GitHub Pages selesai deploy
-        if: github.event_name == 'push' && github.ref_type == 'branch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in $(seq 1 36); do
-            R=$(gh api "repos/${{ github.repository }}/pages/builds/latest" --jq '.status + " " + .commit' || true)
-            echo "Pages: $R"
-            if [ "$R" = "built ${{ github.sha }}" ]; then exit 0; fi
-            sleep 10
-          done
-          echo "Pages belum selesai setelah 6 menit; lanjut tetap."
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Siapkan Android SDK (bawaan runner)
+      - name: Siapkan Android SDK
         run: |
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
-          echo "sdkmanager: $SDKM"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.1.0"
-          # Bubblewrap mencari sdkmanager di $ANDROID_HOME/bin (tata letak lama)
-          sudo ln -sfn "$(dirname "$SDKM")" "$ANDROID_HOME/bin"
-          ls "$ANDROID_HOME/bin" "$ANDROID_HOME/build-tools"
+          "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: actions/setup-node@v4
+      - name: Siapkan Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
         with:
-          node-version: "20"
+          gradle-version: "8.8"
 
-      - name: Pasang Bubblewrap
-        run: npm install -g @bubblewrap/cli@1.28.1
-
-      - name: Konfigurasi Bubblewrap
-        run: |
-          mkdir -p ~/.bubblewrap
-          cat > ~/.bubblewrap/config.json <<JSON
-          {"jdkPath": "$JAVA_HOME", "androidSdkPath": "$ANDROID_HOME"}
-          JSON
-
-      - name: Siapkan keystore dan nomor versi
-        working-directory: twa
+      - name: Siapkan keystore dan bangun APK bertanda tangan
+        working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > signing.keystore
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > signing.keystore
+            export KEYSTORE_PATH="$PWD/signing.keystore"
+          fi
           CODE=$((100 + ${{ github.run_number }}))
-          jq --argjson c "$CODE" --arg n "1.0.${{ github.run_number }}" --arg u "/drive-gabungan/?apk=${{ github.run_number }}" \
-            '.appVersionCode=$c | .appVersionName=$n | .startUrl=$u' twa-manifest.json > t.json
-          mv t.json twa-manifest.json
-
-      - name: Bangun proyek Android
-        working-directory: twa
-        run: bubblewrap update --skipVersionUpgrade < <(yes)
-
-      - name: Bangun APK bertanda tangan
-        working-directory: twa
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: bubblewrap build --skipPwaValidation
+          NAME="2.0.${{ github.run_number }}"
+          gradle assembleRelease \
+            -PappVersionCode="$CODE" \
+            -PappVersionName="$NAME" \
+            -PappBuildNumber="${{ github.run_number }}" \
+            --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../xdrive.apk
 
       - name: Unggah artefak
         uses: actions/upload-artifact@v4
         with:
           name: xdrive-apk
-          path: twa/app-release-signed.apk
+          path: xdrive.apk
 
       - name: Terbitkan di Releases
         env:
@@ -100,5 +72,4 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="build-${{ github.run_number }}"
-          cp twa/app-release-signed.apk xdrive.apk
-          gh release create "$TAG" xdrive.apk --latest --title "xDrive build ${{ github.run_number }}" --notes "APK bertanda tangan. Unduh xdrive.apk lalu pasang menimpa versi lama. Perubahan: ${COMMIT_MSG:-rilis manual}"
+          gh release create "$TAG" xdrive.apk --latest --title "xDrive build ${{ github.run_number }} (Native APK)" --notes "APK murni native (Kotlin + Jetpack Compose + Media3/ExoPlayer), bertanda tangan keystore yang sama. Unduh xdrive.apk lalu pasang menimpa versi lama. Perubahan: ${COMMIT_MSG:-rilis manual}"

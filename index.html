@@ -339,7 +339,7 @@ input,select{font-size:16px}
     <div id="tgpick" style="display:none;flex-direction:column;gap:8px;max-height:260px;overflow:auto"><div id="tgdlg"></div><button class="btn p" onclick="tgSavePick()">Simpan pilihan</button></div>
     <div class="mut">Unggah ke Telegram (maks. 2 GB; 4 GB untuk Premium)</div>
     <select id="tgtarget"></select>
-    <button class="btn p" onclick="$('tgfile').click()">⬆ Pilih file untuk diunggah…</button>
+    <button class="btn p" onclick="graceLock(120000);$('tgfile').click()">⬆ Pilih file untuk diunggah…</button>
     <input id="tgfile" type="file" multiple style="display:none" onchange="tgUploadPick(this)">
     <div id="tgup"></div>
     <button class="btn" onclick="tgLogout()">Keluar dari Telegram</button>
@@ -753,8 +753,13 @@ async function tgMake(){
   tgc=new G.TelegramClient(new G.StringSession(tgCfg.session||''),+tgCfg.apiId,String(tgCfg.apiHash),{connectionRetries:3,useWSS:true,floodSleepThreshold:60,deviceModel:'Drive Gabungan',appVersion:'1.0',langCode:'id'});
   return G;
 }
+async function tgEnsure(){
+  if(!tgc||!tgMe)throw new Error('Telegram belum tersambung. Buka ✈️ Telegram dan masuk.');
+  if(tgc.connected)return;
+  try{await tgc.connect()}catch(e){throw new Error('Tidak bisa menyambung ke Telegram: '+tgErr(e))}
+}
 function tgDisconnect(){
-  tgUps.forEach(u=>{try{u.ctl&&u.ctl.abort()}catch(e){}});tgUps=[];
+  tgWakeOff();tgUps.forEach(u=>{try{u.ctl&&u.ctl.abort()}catch(e){}});tgUps=[];
   try{if(tgc)tgc.disconnect()}catch(e){}
   tgc=null;tgMe=null;tgCfg=null;tgAcc=null;tgPeers.clear();tgMsgs.clear();tgDlgs=[];tgNeedPw=false;tgPhone='';tgHash='';
 }
@@ -863,7 +868,7 @@ async function tgMedia(a,peerKey,chatKey,tok,q){
   return out;
 }
 async function tgFetchPage(a,tok){
-  if(!tgc||!tgMe)throw new Error('Telegram belum tersambung');
+  await tgEnsure();
   const q=$('q').value.trim(),srch=!!(q||flt),inChat=path.length&&path[0].acc===a.email;
   if(tab==='home'&&!inChat&&!srch)return tgMedia(a,'me','me',tok,'');
   if(!inChat){
@@ -882,6 +887,7 @@ async function tgGetMsg(id){
   if(!m||!m.media)throw new Error('Pesan tidak ditemukan');tgMsgs.set(id,m);return m;
 }
 async function tgChunk(id,off,len){
+  await tgEnsure();
   const G=window.GramJS,m=await tgGetMsg(id),size=+((m.document&&m.document.size)||0);
   const parts=[];let n=0;
   for await(const c of tgc.iterDownload({file:m.media,offset:G.bigInt(off),limit:Math.ceil(len/TG_REQ),requestSize:TG_REQ,fileSize:G.bigInt(size)})){parts.push(c);n+=c.length;if(n>=len)break}
@@ -890,6 +896,7 @@ async function tgChunk(id,off,len){
   return out;
 }
 async function tgBlob(f){
+  await tgEnsure();
   const m=await tgGetMsg(f.id),buf=await tgc.downloadMedia(m,{});
   return new Blob([buf],{type:f.mimeType||''});
 }
@@ -903,17 +910,19 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',as
 });
 /* ---- unggah ke Telegram (dipotong 512 KB, tanpa memuat seluruh file ke memori) ---- */
 function tgUpBtn(){const b=$('upb');if(!b)return;const a=path.length&&accounts.find(x=>x.email===path[0].acc);b.style.display=a&&isTgAcc(a)&&tgMe?'':'none'}
-function tgUploadHere(){if(path.length&&isTgAcc(accounts.find(a=>a.email===path[0].acc)))tgUpKey=path[0].id.replace(/^tgc_/,'');drawTgSheet();$('tgtarget').value=tgUpKey;$('tgfile').click()}
+function tgUploadHere(){graceLock(120000);if(path.length&&isTgAcc(accounts.find(a=>a.email===path[0].acc)))tgUpKey=path[0].id.replace(/^tgc_/,'');drawTgSheet();$('tgtarget').value=tgUpKey;$('tgfile').click()}
 function drawTgUps(){
-  $('tgup').innerHTML=tgUps.slice(-8).map(u=>`<div class="fi"><div class="fb"><div class="fn">${esc(u.name)}</div><div class="fm"><span>${fmt(u.size)}</span><span>•</span><span>${u.state==='run'?Math.round(u.p*100)+'%':u.state==='ok'?'selesai':u.state==='err'?esc(u.err||'gagal'):'antre'}</span></div></div>${u.state==='run'||u.state==='wait'?`<button class="ib sm" onclick="tgUpCancel(${tgUps.indexOf(u)})" aria-label="Batalkan">✕</button>`:''}</div>`).join('');
+  $('tgup').innerHTML=tgUps.slice(-8).map(u=>`<div class="fi"><div class="fb"><div class="fn">${esc(u.name)}</div><div class="fm"><span>→ ${esc(u.dest||'')}</span><span>•</span><span>${fmt(u.size)}</span><span>•</span><span>${u.state==='run'?Math.round(u.p*100)+'%':u.state==='ok'?'selesai':u.state==='err'?esc(u.err||'gagal'):'antre'}</span></div></div>${u.state==='run'||u.state==='wait'?`<button class="ib sm" onclick="tgUpCancel(${tgUps.indexOf(u)})" aria-label="Batalkan">✕</button>`:''}</div>`).join('');
 }
 function tgUpCancel(i){const u=tgUps[i];if(!u)return;try{u.ctl.abort()}catch(e){}if(u.state==='wait'){u.state='err';u.err='dibatalkan';delete u.file;drawTgUps()}}
+const tgDest=k=>{const c=(tgCfg&&tgCfg.chats||[]).find(x=>tgKey(x.id)===k);return c?c.title:(k==='me'?'Saved Messages':'chat')};
 function tgUploadPick(inp){
   const fs=[...(inp.files||[])];inp.value='';const k=$('tgtarget').value||tgUpKey;
-  fs.forEach(f=>tgUps.push({name:f.name,size:f.size,file:f,key:k,p:0,state:'wait',ctl:new AbortController()}));
+  fs.forEach(f=>tgUps.push({name:f.name,size:f.size,file:f,key:k,dest:tgDest(k),p:0,state:'wait',ctl:new AbortController()}));
   drawTgUps();tgUpRun();
 }
 async function tgUploadFile(file,peerKey,onProg,signal){
+  await tgEnsure();
   const G=window.GramJS,size=file.size,max=(tgMe&&tgMe.premium?4000:2000)*1024*1024;
   if(!size)throw new Error('File kosong.');
   if(size>max)throw new Error('File melebihi batas '+fmt(max)+' untuk akun ini.');
@@ -939,17 +948,20 @@ async function tgUploadFile(file,peerKey,onProg,signal){
   const media=new G.Api.InputMediaUploadedDocument({file:inputFile,mimeType:file.type||'application/octet-stream',attributes:[new G.Api.DocumentAttributeFilename({fileName:file.name})],forceFile:true});
   await tgc.invoke(new G.Api.messages.SendMedia({peer:await tgPeer(peerKey),media,message:'',randomId:G.helpers.generateRandomBigInt()}));
 }
+let tgWake=null;
+async function tgWakeOn(){try{if(navigator.wakeLock&&!tgWake){tgWake=await navigator.wakeLock.request('screen');tgWake.addEventListener&&tgWake.addEventListener('release',()=>{tgWake=null})}}catch(e){}}
+function tgWakeOff(){try{if(tgWake)tgWake.release()}catch(e){}tgWake=null}
 async function tgUpRun(){
-  if(tgUpBusy)return;tgUpBusy=true;let any=false;
+  if(tgUpBusy)return;tgUpBusy=true;let any=false;tgWakeOn();
   try{
     for(;;){
       const u=tgUps.find(x=>x.state==='wait');if(!u)break;
       u.state='run';drawTgUps();
-      try{await tgUploadFile(u.file,u.key,p=>{u.p=p;drawTgUps()},u.ctl.signal);u.state='ok';u.p=1;any=true;say('Terunggah ke Telegram: '+u.name);tmsg('Terunggah: '+u.name)}
+      try{await tgUploadFile(u.file,u.key,p=>{u.p=p;drawTgUps()},u.ctl.signal);u.state='ok';u.p=1;any=true;say('Terunggah ke Telegram: '+u.name);tmsg('Terunggah ke '+(u.dest||'Telegram')+': '+u.name+'. Di Telegram muncul sebagai berkas (dokumen).')}
       catch(e){u.state='err';u.err=(/Dibatalkan/.test(e.message)||e.name==='AbortError')?'dibatalkan':tgErr(e)}
       delete u.file;drawTgUps();
     }
-  }finally{tgUpBusy=false}
+  }finally{tgUpBusy=false;tgWakeOff()}
   if(any&&tgAcc&&((path.length&&path[0].acc===tgAcc.email)||tab==='home'))load();
 }
 
